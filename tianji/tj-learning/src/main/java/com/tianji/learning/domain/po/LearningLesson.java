@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import com.tianji.learning.enums.LessonStatus;
+import com.tianji.learning.enums.PlanStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -44,7 +47,7 @@ public class LearningLesson implements Serializable {
     /**
      * 课程状态，0-未学习，1-学习中，2-已学完，3-已失效
      */
-    private Integer status;
+    private LessonStatus status;
 
     /**
      * 每周学习频率，例如每周学习6小节，则频率为6
@@ -54,7 +57,7 @@ public class LearningLesson implements Serializable {
     /**
      * 学习计划状态，0-没有计划，1-计划进行中
      */
-    private Integer planStatus;
+    private PlanStatus planStatus;
 
     /**
      * 已学习小节数量
