@@ -1,10 +1,12 @@
 package com.tianji.learning.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.course.CourseClient;
 import com.tianji.api.dto.course.CourseSimpleInfoDTO;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.domain.query.PageQuery;
 import com.tianji.common.utils.CollUtils;
+import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.LearningLesson;
 import com.tianji.learning.domain.vo.LearningLessonVO;
 import com.tianji.learning.mapper.LearningLessonMapper;
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -89,7 +93,35 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
 
     @Override
     public PageDTO<LearningLessonVO> queryMyLessons(PageQuery query) {
-        return null;
+        // 1. 获取当前登录用户
+        Long userId = UserContext.getUser();
+
+        // 2. 查询用户课程
+        Page<LearningLesson> page = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .page(query.toMpPage("latest_learn_time", false));
+        List<LearningLesson> records = page.getRecords();
+        Set<Long> cIds = records.stream().map(LearningLesson::getCourseId).collect(Collectors.toSet());
+
+        // 3. 查询课程详情
+        List<CourseSimpleInfoDTO> cInfolist = courseClient.getSimpleInfoList(cIds);
+        if (CollUtils.isEmpty(cInfolist)) {
+            return PageDTO.empty(page);
+        }
+        // 构建map，key为courseId， value为course本身
+        Map<Long, CourseSimpleInfoDTO> cMap = cInfolist.stream().collect(Collectors.toMap(CourseSimpleInfoDTO::getId, c -> c));
+
+        // 4. 构建VO
+        List<LearningLessonVO> vos = new ArrayList<>(records.size());
+        for (LearningLesson record : records) {
+            CourseSimpleInfoDTO cInfo = cMap.get(record.getCourseId());
+            LearningLessonVO vo = new LearningLessonVO();
+            vo.setCourseName(cInfo.getName());
+            vo.setCourseCoverUrl(cInfo.getCoverUrl());
+            vo.setSections(cInfo.getSectionNum());
+            vos.add(vo);
+        }
+        return PageDTO.of(page, vos);
     }
 
     /**
