@@ -227,6 +227,11 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
 
     }
 
+    @Override
+    public LearningLesson queryUserLesson(Long userId, Long courseId) {
+        return lambdaQuery().eq(LearningLesson::getUserId, userId).eq(LearningLesson::getCourseId, courseId).one();
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */
