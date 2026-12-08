@@ -42,4 +42,10 @@ public class LearningLessonController {
     public void removeUserLesson(@PathVariable("courseId") Long courseId) {
         lessonService.removeUserLesson(courseId);
     }
+
+    @GetMapping("/{courseId}/valid")
+    @ApiOperation("校验当前用户是否可以学习当前课程")
+    public boolean validateLesson(@PathVariable("courseId") Long courseId) {
+        return lessonService.validateLesson(courseId);
+    }
 }

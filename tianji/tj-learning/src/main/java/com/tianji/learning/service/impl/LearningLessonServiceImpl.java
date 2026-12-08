@@ -185,6 +185,18 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
                 .eq(LearningLesson::getUserId, UserContext.getUser()));
     }
 
+    @Override
+    public boolean validateLesson(Long courseId) {
+        // 1. 获取当前登录用户
+        Long userId = UserContext.getUser();
+        // 2. 判断用户课程是否存在
+        LearningLesson lesson = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .eq(LearningLesson::getCourseId, courseId)
+                .one();
+        return lesson != null && lesson.getStatus() != LessonStatus.EXPIRED;
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */
