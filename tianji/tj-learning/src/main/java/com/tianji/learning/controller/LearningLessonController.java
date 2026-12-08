@@ -60,4 +60,10 @@ public class LearningLessonController {
     public Integer countLessonUsers(@PathVariable("courseId") Long courseId) {
         return lessonService.countLessonUsers(courseId);
     }
+
+    @PostMapping("/plans")
+    @ApiOperation("添加课程计划")
+    public void addLessonPlan(Long courseId, Integer weekFreq) {
+        lessonService.addLessonPlan(courseId, weekFreq);
+    }
 }

@@ -33,4 +33,6 @@ public interface ILearningLessonService extends IService<LearningLesson> {
     LearningLessonVO queryLessonDetail(Long courseId);
 
     Integer countLessonUsers(Long courseId);
+
+    void addLessonPlan(Long courseId, Integer weekFreq);
 }

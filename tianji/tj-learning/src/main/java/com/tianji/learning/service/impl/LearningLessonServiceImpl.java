@@ -216,6 +216,15 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
                 .count();
     }
 
+    @Override
+    public void addLessonPlan(Long courseId, Integer weekFreq) {
+        // update learning_lesson set week_freq = weekFreq where course_id = courseId
+        update(Wrappers.lambdaUpdate(LearningLesson.class)
+                .eq(LearningLesson::getCourseId, courseId)
+                .set(LearningLesson::getWeekFreq, weekFreq));
+
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */
