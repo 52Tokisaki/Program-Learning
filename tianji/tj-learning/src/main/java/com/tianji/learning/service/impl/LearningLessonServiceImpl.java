@@ -209,6 +209,13 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         return BeanUtils.copyBean(lesson, LearningLessonVO.class);
     }
 
+    @Override
+    public Integer countLessonUsers(Long courseId) {
+        return lambdaQuery()
+                .eq(LearningLesson::getCourseId, courseId)
+                .count();
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */

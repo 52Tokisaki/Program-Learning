@@ -54,4 +54,10 @@ public class LearningLessonController {
     public LearningLessonVO queryLessonDetail(@PathVariable("courseId") Long courseId) {
         return lessonService.queryLessonDetail(courseId);
     }
+
+    @GetMapping("/{courseId}/count")
+    @ApiOperation("统计课程的学习人数")
+    public Integer countLessonUsers(@PathVariable("courseId") Long courseId) {
+        return lessonService.countLessonUsers(courseId);
+    }
 }
