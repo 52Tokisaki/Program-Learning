@@ -48,4 +48,10 @@ public class LearningLessonController {
     public boolean validateLesson(@PathVariable("courseId") Long courseId) {
         return lessonService.validateLesson(courseId);
     }
+
+    @GetMapping("/{courseId}")
+    @ApiOperation("查询课程详情")
+    public LearningLessonVO queryLessonDetail(@PathVariable("courseId") Long courseId) {
+        return lessonService.queryLessonDetail(courseId);
+    }
 }

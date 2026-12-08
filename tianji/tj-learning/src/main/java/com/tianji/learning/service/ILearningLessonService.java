@@ -29,4 +29,6 @@ public interface ILearningLessonService extends IService<LearningLesson> {
     void removeUserLesson(Long courseId);
 
     boolean validateLesson(Long courseId);
+
+    LearningLessonVO queryLessonDetail(Long courseId);
 }

@@ -197,6 +197,18 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         return lesson != null && lesson.getStatus() != LessonStatus.EXPIRED;
     }
 
+    @Override
+    public LearningLessonVO queryLessonDetail(Long courseId) {
+        // 1. 获取当前登录用户
+        Long userId = UserContext.getUser();
+        // 2. 查询用户课程
+        LearningLesson lesson = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .eq(LearningLesson::getCourseId, courseId)
+                .one();
+        return BeanUtils.copyBean(lesson, LearningLessonVO.class);
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */
