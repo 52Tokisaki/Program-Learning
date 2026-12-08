@@ -23,4 +23,8 @@ public interface ILearningLessonService extends IService<LearningLesson> {
     PageDTO<LearningLessonVO> queryMyLessons(PageQuery query);
 
     LearningLessonVO queryMyCurrentLesson();
+
+    void removeUserLessons(Long userId, List<Long> courseIds);
+
+    void removeUserLesson(Long courseId);
 }

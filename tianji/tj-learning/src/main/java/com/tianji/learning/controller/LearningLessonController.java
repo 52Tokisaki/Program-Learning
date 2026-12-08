@@ -8,10 +8,7 @@ import com.tianji.learning.service.ILearningLessonService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * <p>
@@ -38,5 +35,11 @@ public class LearningLessonController {
     @ApiOperation("查询正在学习的课程")
     public LearningLessonVO queryMyCurrentLesson() {
         return lessonService.queryMyCurrentLesson();
+    }
+
+    @DeleteMapping("/{courseId}")
+    @ApiOperation("用户删除课程")
+    public void removeUserLesson(@PathVariable("courseId") Long courseId) {
+        lessonService.removeUserLesson(courseId);
     }
 }

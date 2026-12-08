@@ -1,5 +1,6 @@
 package com.tianji.learning.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.course.CatalogueClient;
 import com.tianji.api.client.course.CourseClient;
@@ -168,6 +169,20 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         vo.setLatestSectionName(latestSection.getName());
         vo.setLatestSectionIndex(latestSection.getCIndex());
         return vo;
+    }
+
+    @Override
+    public void removeUserLessons(Long userId, List<Long> courseIds) {
+        remove(Wrappers.lambdaQuery(LearningLesson.class)
+                .eq(LearningLesson::getUserId, userId)
+                .in(LearningLesson::getCourseId, courseIds));
+    }
+
+    @Override
+    public void removeUserLesson(Long courseId) {
+        remove(Wrappers.lambdaQuery(LearningLesson.class)
+                .eq(LearningLesson::getCourseId, courseId)
+                .eq(LearningLesson::getUserId, UserContext.getUser()));
     }
 
     /**

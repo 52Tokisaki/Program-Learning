@@ -39,4 +39,20 @@ public class LessonChangeListener {
         lessonService.addUserLessons(order.getUserId(), order.getCourseIds());
     }
 
+    @RabbitListener(bindings = @QueueBinding(
+            value = @Queue(name = "learning.lesson.refund.queue", durable = "true"),
+            exchange = @Exchange(value = MqConstants.Exchange.ORDER_EXCHANGE, type = ExchangeTypes.TOPIC),
+            key = MqConstants.Key.ORDER_REFUND_KEY
+    ))
+    public void listenLessonRefund(OrderBasicDTO order) {
+        if (order == null || order.getUserId() == null || CollUtils.isEmpty(order.getCourseIds())) {
+            // 数据有误、无需处理
+            log.error("接收到MQ消息有误，订单数据为空");
+            return;
+        }
+        // 从课表中移除课程数据
+        log.info("监听到用户{}的订单{}， 从课表中移除课程{}", order.getUserId(), order, order.getCourseIds());
+        lessonService.removeUserLessons(order.getUserId(), order.getCourseIds());
+    }
+
 }
