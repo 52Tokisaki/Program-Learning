@@ -5,6 +5,7 @@ import com.tianji.common.domain.query.PageQuery;
 import com.tianji.learning.domain.po.LearningLesson;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.tianji.learning.domain.vo.LearningLessonVO;
+import com.tianji.learning.domain.vo.LearningPlanPageVO;
 
 import java.util.List;
 
@@ -37,4 +38,6 @@ public interface ILearningLessonService extends IService<LearningLesson> {
     void addLessonPlan(Long courseId, Integer weekFreq);
 
     LearningLesson queryUserLesson(Long userId, Long courseId);
+
+    LearningPlanPageVO queryMyPlans(PageQuery query);
 }

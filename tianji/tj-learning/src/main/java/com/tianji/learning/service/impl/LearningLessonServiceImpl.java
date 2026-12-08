@@ -15,6 +15,7 @@ import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.LearningLesson;
 import com.tianji.learning.domain.vo.LearningLessonVO;
+import com.tianji.learning.domain.vo.LearningPlanPageVO;
 import com.tianji.learning.enums.LessonStatus;
 import com.tianji.learning.enums.PlanStatus;
 import com.tianji.learning.mapper.LearningLessonMapper;
@@ -124,7 +125,7 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         List<LearningLessonVO> vos = new ArrayList<>(records.size());
         for (LearningLesson record : records) {
             CourseSimpleInfoDTO cInfo = cMap.get(record.getCourseId());
-            LearningLessonVO vo = new LearningLessonVO();
+            LearningLessonVO vo = BeanUtils.copyBean(record, LearningLessonVO.class);
             vo.setCourseName(cInfo.getName());
             vo.setCourseCoverUrl(cInfo.getCoverUrl());
             vo.setSections(cInfo.getSectionNum());
@@ -230,6 +231,11 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
     @Override
     public LearningLesson queryUserLesson(Long userId, Long courseId) {
         return lambdaQuery().eq(LearningLesson::getUserId, userId).eq(LearningLesson::getCourseId, courseId).one();
+    }
+
+    @Override
+    public LearningPlanPageVO queryMyPlans(PageQuery query) {
+        return null;
     }
 
     /**
