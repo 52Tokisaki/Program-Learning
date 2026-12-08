@@ -3,6 +3,7 @@ package com.tianji.learning.controller;
 
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.domain.query.PageQuery;
+import com.tianji.learning.domain.dto.LearningPlanDTO;
 import com.tianji.learning.domain.vo.LearningLessonVO;
 import com.tianji.learning.domain.vo.LearningPlanPageVO;
 import com.tianji.learning.service.ILearningLessonService;
@@ -64,8 +65,8 @@ public class LearningLessonController {
 
     @PostMapping("/plans")
     @ApiOperation("添加课程计划")
-    public void addLessonPlan(Long courseId, Integer weekFreq) {
-        lessonService.addLessonPlan(courseId, weekFreq);
+    public void addLessonPlan(@RequestBody LearningPlanDTO learningPlanDTO) {
+        lessonService.addLessonPlan(learningPlanDTO.getCourseId(), learningPlanDTO.getFreq());
     }
 
     @ApiOperation("查询我的学习计划")

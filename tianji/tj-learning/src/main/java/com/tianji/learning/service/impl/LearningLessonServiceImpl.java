@@ -220,11 +220,19 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
 
     @Override
     public void addLessonPlan(Long courseId, Integer weekFreq) {
-        // update learning_lesson set week_freq = weekFreq where course_id = courseId
-        update(Wrappers.lambdaUpdate(LearningLesson.class)
-                .eq(LearningLesson::getCourseId, courseId)
-                .set(LearningLesson::getWeekFreq, weekFreq)
-                .set(LearningLesson::getPlanStatus, PlanStatus.PLAN_RUNNING.getValue()));
+        // update learning_lesson set week_freq = weekFreq where course_id = courseId and user_id = userId
+        Long userId = UserContext.getUser();
+        LearningLesson learningLesson = queryUserLesson(userId, courseId);
+        if (learningLesson == null) {
+            throw new BadRequestException("课程不存在");
+        }
+        LearningLesson l = new LearningLesson();
+        l.setId(learningLesson.getId());
+        l.setWeekFreq(weekFreq);
+        if(learningLesson.getPlanStatus() == PlanStatus.NO_PLAN) {
+            l.setPlanStatus(PlanStatus.PLAN_RUNNING);
+        }
+        updateById(l);
 
     }
 
