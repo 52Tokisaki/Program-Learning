@@ -304,6 +304,19 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         return result.pageInfo(PageDTO.of(page, vos));
     }
 
+    @Override
+    public int expireLesson() {
+        // 1.获取当前时间
+        LocalDateTime now = LocalDateTime.now();
+        // 2.将已到期的未学习、学习中的课程状态改为已过期
+        // update learning_lesson set status = 3, update_time = now where status in (0, 1) and expire_time <= now
+        return baseMapper.update(null, Wrappers.lambdaUpdate(LearningLesson.class)
+                .set(LearningLesson::getStatus, LessonStatus.EXPIRED)
+                .set(LearningLesson::getUpdateTime, now)
+                .in(LearningLesson::getStatus, LessonStatus.NOT_BEGIN, LessonStatus.LEARNING)
+                .le(LearningLesson::getExpireTime, now));
+    }
+
     /**
      * 判断某个用户的某门课程是否已经存在
      */

@@ -40,4 +40,11 @@ public interface ILearningLessonService extends IService<LearningLesson> {
     LearningLesson queryUserLesson(Long userId, Long courseId);
 
     LearningPlanPageVO queryMyPlans(PageQuery query);
+
+    /**
+     * 将已到期的课程状态修改为已过期
+     *
+     * @return 本次更新的数据条数
+     */
+    int expireLesson();
 }
