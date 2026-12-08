@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.course.CatalogueClient;
 import com.tianji.api.client.course.CourseClient;
+import com.tianji.api.dto.IdAndNumDTO;
 import com.tianji.api.dto.course.CataSimpleInfoDTO;
 import com.tianji.api.dto.course.CourseFullInfoDTO;
 import com.tianji.api.dto.course.CourseSimpleInfoDTO;
@@ -12,13 +13,17 @@ import com.tianji.common.domain.query.PageQuery;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
+import com.tianji.common.utils.DateUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.LearningLesson;
+import com.tianji.learning.domain.po.LearningRecord;
 import com.tianji.learning.domain.vo.LearningLessonVO;
 import com.tianji.learning.domain.vo.LearningPlanPageVO;
+import com.tianji.learning.domain.vo.LearningPlanVO;
 import com.tianji.learning.enums.LessonStatus;
 import com.tianji.learning.enums.PlanStatus;
 import com.tianji.learning.mapper.LearningLessonMapper;
+import com.tianji.learning.mapper.LearningRecordMapper;
 import com.tianji.learning.service.ILearningLessonService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 
@@ -28,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +57,8 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
 
     private final CourseClient courseClient;
     private final CatalogueClient catalogueClient;
+
+    private final LearningRecordMapper learningRecordMapper;
 
     @Override
     @Transactional
@@ -111,15 +119,10 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
                 .eq(LearningLesson::getUserId, userId)
                 .page(query.toMpPage("latest_learn_time", false));
         List<LearningLesson> records = page.getRecords();
-        Set<Long> cIds = records.stream().map(LearningLesson::getCourseId).collect(Collectors.toSet());
 
         // 3. 查询课程详情
-        List<CourseSimpleInfoDTO> cInfolist = courseClient.getSimpleInfoList(cIds);
-        if (CollUtils.isEmpty(cInfolist)) {
-            return PageDTO.empty(page);
-        }
         // 构建map，key为courseId， value为course本身
-        Map<Long, CourseSimpleInfoDTO> cMap = cInfolist.stream().collect(Collectors.toMap(CourseSimpleInfoDTO::getId, c -> c));
+        Map<Long, CourseSimpleInfoDTO> cMap = getCourseSimpleInfoMap(records);
 
         // 4. 构建VO
         List<LearningLessonVO> vos = new ArrayList<>(records.size());
@@ -243,7 +246,62 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
 
     @Override
     public LearningPlanPageVO queryMyPlans(PageQuery query) {
-        return null;
+        LearningPlanPageVO result = new LearningPlanPageVO();
+        // 1. 获取当前登录用户
+        Long userId = UserContext.getUser();
+
+        // 2. 获取本周的起始时间
+        LocalDate now = LocalDate.now();
+        LocalDateTime begin = DateUtils.getWeekBeginTime(now);
+        LocalDateTime end = DateUtils.getWeekEndTime(now);
+
+        // 3. 查询总的统计数据
+        // 3.1 本周总的已学习小节数量 SELECT * FROM `learning_record` WHERE user_id = 2 AND finished = 1 AND finish_time > '2022-10-15' AND finish_time < '2027-01-01';
+        Integer weekFinished = learningRecordMapper.selectCount(Wrappers.lambdaQuery(LearningRecord.class)
+                .eq(LearningRecord::getUserId, userId)
+                .eq(LearningRecord::getFinished, 1)
+                .gt(LearningRecord::getFinishTime, begin)
+                .lt(LearningRecord::getFinishTime, end));
+        result.setWeekFinished(weekFinished);
+
+        // 3.2 本周总的计划学习小节数量 SELECT SUM(week_freq) FROM `learning_lesson` WHERE user_id = 2 AND `status` IN (0, 1);
+        Integer weekTotalPlan = getBaseMapper().queryTotalPlan(userId);
+        result.setWeekTotalPlan(weekTotalPlan);
+
+        // TODO 3.3 本周学习积分
+
+        // 4. 查询分页数据
+        // 4.1 分页查询课表信息以及学习计划信息
+        Page<LearningLesson> page = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .eq(LearningLesson::getPlanStatus, PlanStatus.PLAN_RUNNING)
+                .in(LearningLesson::getStatus, LessonStatus.NOT_BEGIN, LessonStatus.LEARNING)
+                .page(query.toMpPage("latest_learn_time", false));
+        List<LearningLesson> records = page.getRecords();
+        if(CollUtils.isEmpty(records)) {
+            return result.pageInfo(PageDTO.empty(page));
+        }
+
+        // 4.2 查询课表对应课程信息
+        Map<Long, CourseSimpleInfoDTO> cMap = getCourseSimpleInfoMap(records);
+
+        // 4.3 统计每一个课程本周已学习小节数量
+        List<IdAndNumDTO> learnedSections = learningRecordMapper.countLearnedSections(userId, begin, end);
+        Map<Long, Integer> countMap = IdAndNumDTO.toMap(learnedSections);
+
+        // 4.4 封装为vo返回
+        List<LearningPlanVO> vos = new ArrayList<>(records.size());
+        for (LearningLesson record : records) {
+            CourseSimpleInfoDTO cInfo = cMap.get(record.getCourseId());
+            LearningPlanVO vo = BeanUtils.copyBean(record, LearningPlanVO.class);
+            if (cInfo != null) {
+                vo.setCourseName(cInfo.getName());
+                vo.setSections(cInfo.getSectionNum());
+            }
+            vo.setWeekLearnedSections(countMap.getOrDefault(record.getCourseId(), 0));
+            vos.add(vo);
+        }
+        return result.pageInfo(PageDTO.of(page, vos));
     }
 
     /**
@@ -254,5 +312,18 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
                 .eq(LearningLesson::getUserId, userId)
                 .eq(LearningLesson::getCourseId, courseId)
                 .count() > 0;
+    }
+
+    private Map<Long, CourseSimpleInfoDTO> getCourseSimpleInfoMap(List<LearningLesson> records) {
+        Set<Long> cIds = records.stream().map(LearningLesson::getCourseId).collect(Collectors.toSet());
+
+        // 3. 查询课程详情
+        List<CourseSimpleInfoDTO> cInfolist = courseClient.getSimpleInfoList(cIds);
+        if (CollUtils.isEmpty(cInfolist)) {
+            throw new BadRequestException("课程不存在");
+        }
+        // 构建map，key为courseId， value为course本身
+        return cInfolist.stream().collect(Collectors.toMap(CourseSimpleInfoDTO::getId, c -> c));
+
     }
 }
