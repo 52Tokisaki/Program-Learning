@@ -16,6 +16,7 @@ import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.LearningLesson;
 import com.tianji.learning.domain.vo.LearningLessonVO;
 import com.tianji.learning.enums.LessonStatus;
+import com.tianji.learning.enums.PlanStatus;
 import com.tianji.learning.mapper.LearningLessonMapper;
 import com.tianji.learning.service.ILearningLessonService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -221,7 +222,8 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         // update learning_lesson set week_freq = weekFreq where course_id = courseId
         update(Wrappers.lambdaUpdate(LearningLesson.class)
                 .eq(LearningLesson::getCourseId, courseId)
-                .set(LearningLesson::getWeekFreq, weekFreq));
+                .set(LearningLesson::getWeekFreq, weekFreq)
+                .set(LearningLesson::getPlanStatus, PlanStatus.PLAN_RUNNING.getValue()));
 
     }
 
