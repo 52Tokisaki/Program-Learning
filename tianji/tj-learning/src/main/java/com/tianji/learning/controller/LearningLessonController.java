@@ -28,9 +28,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class LearningLessonController {
     private final ILearningLessonService lessonService;
 
-    @GetMapping("/pages")
+    @GetMapping("/page")
     @ApiOperation("分页查询我的课程")
     public PageDTO<LearningLessonVO> queryMyLessons(PageQuery query) {
         return lessonService.queryMyLessons(query);
+    }
+
+    @GetMapping("/now")
+    @ApiOperation("查询正在学习的课程")
+    public LearningLessonVO queryMyCurrentLesson() {
+        return lessonService.queryMyCurrentLesson();
     }
 }

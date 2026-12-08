@@ -1,14 +1,20 @@
 package com.tianji.learning.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.api.client.course.CatalogueClient;
 import com.tianji.api.client.course.CourseClient;
+import com.tianji.api.dto.course.CataSimpleInfoDTO;
+import com.tianji.api.dto.course.CourseFullInfoDTO;
 import com.tianji.api.dto.course.CourseSimpleInfoDTO;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.domain.query.PageQuery;
+import com.tianji.common.exceptions.BadRequestException;
+import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.LearningLesson;
 import com.tianji.learning.domain.vo.LearningLessonVO;
+import com.tianji.learning.enums.LessonStatus;
 import com.tianji.learning.mapper.LearningLessonMapper;
 import com.tianji.learning.service.ILearningLessonService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -41,6 +47,7 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
         implements ILearningLessonService {
 
     private final CourseClient courseClient;
+    private final CatalogueClient catalogueClient;
 
     @Override
     @Transactional
@@ -122,6 +129,45 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
             vos.add(vo);
         }
         return PageDTO.of(page, vos);
+    }
+
+    @Override
+    public LearningLessonVO queryMyCurrentLesson() {
+        // 1. 获取当前登录用户
+        Long userId = UserContext.getUser();
+        // 2. 查询用户当前课程
+        LearningLesson currentLesson = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .eq(LearningLesson::getStatus, LessonStatus.LEARNING.getValue())
+                .orderByDesc(LearningLesson::getLatestLearnTime)
+                .last("limit 1")
+                .one();
+        if (currentLesson == null) {
+            return null;
+        }
+
+        // 3. 查询课程详情
+        CourseFullInfoDTO currentCourse = courseClient.getCourseInfoById(currentLesson.getCourseId(), false, false);
+        if (currentCourse == null) {
+            throw new BadRequestException("当前课程不存在");
+        }
+        LearningLessonVO vo = BeanUtils.copyBean(currentLesson, LearningLessonVO.class);
+        vo.setCourseName(currentCourse.getName());
+        vo.setCourseCoverUrl(currentCourse.getCoverUrl());
+        vo.setSections(currentCourse.getSectionNum());
+
+        // 4. 查询当前学习的总课程数
+        Integer courseAmount = lambdaQuery()
+                .eq(LearningLesson::getUserId, userId)
+                .count();
+        vo.setCourseAmount(courseAmount);
+
+        // 5. 查询最近学习的小节
+        List<CataSimpleInfoDTO> cataInfos = catalogueClient.batchQueryCatalogue(CollUtils.singletonList(currentLesson.getLatestSectionId()));
+        CataSimpleInfoDTO latestSection = cataInfos.get(0);
+        vo.setLatestSectionName(latestSection.getName());
+        vo.setLatestSectionIndex(latestSection.getCIndex());
+        return vo;
     }
 
     /**
