@@ -1,0 +1,76 @@
+package com.tianji.learning.utils;
+
+import com.tianji.common.utils.JsonUtils;
+import com.tianji.common.utils.StringUtils;
+import com.tianji.learning.domain.po.LearningRecord;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.time.Duration;
+import java.util.concurrent.DelayQueue;
+
+@Slf4j
+@RequiredArgsConstructor
+public class LearningRecordDelayTaskHandler {
+
+    private final StringRedisTemplate redisTemplate;
+    private final DelayQueue<DelayTask<RecordTaskData>> queue = new DelayQueue<>();
+    private final static String RECORD_KEY_TEMPLATE = "learning:record:{}";
+
+    public void addLearningRecordTask(LearningRecord record) {
+        // 1. 添加数据到Redis缓存
+        writeRecordCache(record);
+
+        //2. 提交延迟任务到延迟队列 DelayQueue
+        queue.add(new DelayTask<>(new RecordTaskData(record), Duration.ofSeconds(20)));
+    }
+
+    public void writeRecordCache(LearningRecord record) {
+        log.info("更新学习记录到缓存数据 {}", record);
+        try {
+            // 1. 创建缓存数据
+            RecordCacheData recordCacheData = new RecordCacheData(record);
+            String jsonStr = JsonUtils.toJsonStr(recordCacheData);
+
+            // 2. 将缓存数据写入Redis
+            String key = StringUtils.format(RECORD_KEY_TEMPLATE, record.getLessonId());
+            redisTemplate.opsForHash().put(key, record.getSectionId().toString(), jsonStr);
+
+            // 3. 设置缓存数据的过期时间
+            redisTemplate.expire(key, Duration.ofMinutes(1));
+        } catch (Exception e) {
+            log.error("更新学习记录到缓存数据 {} 失败", record, e);
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    private static class RecordCacheData {
+        private Long id;
+        private Integer moment;
+        private Boolean finished;
+
+        public RecordCacheData(LearningRecord record) {
+            this.id = record.getId();
+            this.moment = record.getMoment();
+            this.finished = record.getFinished();
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    private static class RecordTaskData {
+        private Long lessonId;
+        private Long SectionId;
+        private Integer moment;
+
+        public RecordTaskData(LearningRecord record) {
+            this.lessonId = record.getLessonId();
+            this.SectionId = record.getSectionId();
+            this.moment = record.getMoment();
+        }
+    }
+}
