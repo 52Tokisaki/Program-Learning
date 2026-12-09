@@ -18,7 +18,7 @@ class DelayTaskTest {
         delayQueue.add(new DelayTask<>("test2", Duration.ofSeconds(2)));
         while(true) {
             DelayTask<String> take = delayQueue.take();
-            log.info("获取延迟任务: {}", take.data);
+            log.info("获取延迟任务: {}", take.getData());
         }
     }
 }

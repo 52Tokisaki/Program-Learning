@@ -1,15 +1,17 @@
 package com.tianji.learning.utils;
 
+import lombok.Data;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.time.Duration;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.TimeUnit;
 
+@Data
 public class DelayTask<D> implements Delayed {
 
-    D data;
-    long deadTime;
+    private D data;
+    private long deadTime;
 
     public DelayTask(D data, Duration delayTime) {
         this.data = data;
