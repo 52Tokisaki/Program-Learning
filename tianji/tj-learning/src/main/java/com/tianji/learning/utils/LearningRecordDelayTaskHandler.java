@@ -46,6 +46,28 @@ public class LearningRecordDelayTaskHandler {
         }
     }
 
+    public LearningRecord readRecordCache(Long lessonId, Long sectionId) {
+        try {
+            // 1. 从Redis缓存中读取数据
+            String key = StringUtils.format(RECORD_KEY_TEMPLATE, lessonId);
+            Object cacheData = redisTemplate.opsForHash().get(key, sectionId.toString());
+            if (cacheData == null) {
+                return null;
+            }
+            // 2. 将缓存数据转换为LearningRecord对象
+            return JsonUtils.toBean(cacheData.toString(), LearningRecord.class);
+        } catch (Exception e) {
+            log.error("读取学习记录缓存数据 {} 失败", lessonId, e);
+            return null;
+        }
+    }
+
+    public void cleanRecordCache(Long lessonId, Long sectionId) {
+        String key = StringUtils.format(RECORD_KEY_TEMPLATE, lessonId);
+        redisTemplate.opsForHash().delete(key, sectionId.toString());
+        log.info("清理学习记录缓存数据 {} {}", lessonId, sectionId);
+    }
+
     @Data
     @NoArgsConstructor
     private static class RecordCacheData {
