@@ -17,9 +17,11 @@ import com.tianji.learning.mapper.LearningRecordMapper;
 import com.tianji.learning.service.ILearningLessonService;
 import com.tianji.learning.service.ILearningRecordService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.tianji.learning.utils.LearningRecordDelayTaskHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import javax.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,6 +37,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper, LearningRecord> implements ILearningRecordService {
 
+    private final LearningRecordDelayTaskHandler taskHandler;
     private final ILearningLessonService lessonService;
     private final CourseClient courseClient;
 
@@ -66,7 +69,7 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
         Long userId = UserContext.getUser();
 
         // 2. 判断学习类型
-        boolean finished = false;
+        boolean finished = false; // 判断是否为第一次完成
         if (recordDTO.getSectionType().equalsValue(SectionType.EXAM.getValue())) {
             // 考试类型
             finished = handleExamRecord(userId, recordDTO);
@@ -75,11 +78,15 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
             finished = handleVideoRecord(userId, recordDTO);
         }
 
+        if (!finished) {
+            // 不是第一次完成， 说明没有新学完的小节，无需更新课表中的学习数据
+            return;
+        }
         // 3. 处理课表
-        handleLearningLessonsChanges(recordDTO, finished);
+        handleLearningLessonsChanges(recordDTO);
     }
 
-    private void handleLearningLessonsChanges(LearningRecordFormDTO recordDTO, boolean finished) {
+    private void handleLearningLessonsChanges(LearningRecordFormDTO recordDTO) {
         // 根据课表id查询课表
         LearningLesson lesson = lessonService.getById(recordDTO.getLessonId());
         if (lesson == null) {
@@ -88,20 +95,16 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
 
         // 判断当前课程小节是否全部学习完
         boolean allLearned = false;
-        if (finished) {
-            // 获取课程信息
-            CourseFullInfoDTO course = courseClient.getCourseInfoById(lesson.getCourseId(), false, false);
-            if (course == null) {
-                throw new BizIllegalException("课程不存在");
-            }
-            allLearned = lesson.getLearnedSections() + 1 >= course.getSectionNum();
+        // 获取课程信息
+        CourseFullInfoDTO course = courseClient.getCourseInfoById(lesson.getCourseId(), false, false);
+        if (course == null) {
+            throw new BizIllegalException("课程不存在");
         }
+        allLearned = lesson.getLearnedSections() + 1 >= course.getSectionNum();
 
         boolean success = lessonService.lambdaUpdate()
                 .set(lesson.getLearnedSections() == 0, LearningLesson::getStatus, LessonStatus.LEARNING.getValue())
                 .set(allLearned, LearningLesson::getStatus, LessonStatus.FINISHED.getValue())
-                .set(!finished, LearningLesson::getLatestSectionId, recordDTO.getSectionId())
-                .set(!finished, LearningLesson::getLatestLearnTime, recordDTO.getCommitTime())
                 .setSql("learned_sections = learned_sections + 1")
                 .eq(LearningLesson::getId, lesson.getId())
                 .update();
@@ -112,10 +115,7 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
 
     private boolean handleVideoRecord(Long userId, LearningRecordFormDTO recordDTO) {
         // 判断视频学习记录是否已存在
-        LearningRecord oldRecord = lambdaQuery()
-                .eq(LearningRecord::getUserId, userId)
-                .eq(LearningRecord::getSectionId, recordDTO.getSectionId())
-                .one();
+        LearningRecord oldRecord = queryOldRecord(recordDTO.getLessonId(), recordDTO.getSectionId(), userId);
 
         if (oldRecord == null) {
             // 不存在，新增
@@ -131,16 +131,50 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
         // 存在，更新 ，判断完成，播放进度超过50%
         // 判断是否为第一次完成
         boolean finished = !oldRecord.getFinished() && recordDTO.getMoment() * 2 >= recordDTO.getDuration();
+        if (!finished) {
+            // 不是第一次完成，那么通过缓存记录moment当前播放时间
+            LearningRecord record = new LearningRecord();
+            record.setId(oldRecord.getId());
+            record.setFinished(oldRecord.getFinished());
+            record.setLessonId(recordDTO.getLessonId());
+            record.setSectionId(recordDTO.getSectionId());
+            record.setMoment(recordDTO.getMoment());
+            taskHandler.addLearningRecordTask(record);
+            return false;
+        }
         boolean success = lambdaUpdate()
                 .set(LearningRecord::getMoment, recordDTO.getMoment())
-                .set(finished, LearningRecord::getFinished, finished) // 第一次完成才更新
-                .set(finished, LearningRecord::getFinishTime, recordDTO.getCommitTime()) // 第一次完成才更新
+                .set(LearningRecord::getFinished, finished) // 第一次完成才更新
+                .set(LearningRecord::getFinishTime, recordDTO.getCommitTime()) // 第一次完成才更新
                 .eq(LearningRecord::getId, oldRecord.getId())
                 .update();
         if(!success) {
             throw new DbException("更新视频记录失败");
         }
-        return finished;
+        // 清理缓存
+        taskHandler.cleanRecordCache(recordDTO.getLessonId(), recordDTO.getSectionId());
+        return true;
+    }
+
+    private LearningRecord queryOldRecord(@NotNull(message = "课表id不能为空") Long lessonId, @NotNull(message = "节的id不能为空") Long sectionId, @NotNull(message = "用户id不能为空") Long userId) {
+        // 1. 从缓存中取数据
+        LearningRecord record = taskHandler.readRecordCache(lessonId, sectionId);
+        // 2. 缓存不为空，直接返回
+        if (record != null) {
+            return record;
+        }
+
+        // 3. 缓存为空，从数据库中取数据
+        record = lambdaQuery()
+                .eq(LearningRecord::getUserId, userId)
+                .eq(LearningRecord::getLessonId, lessonId)
+                .eq(LearningRecord::getSectionId, sectionId)
+                .one();
+        // 4. 将数据库中的数据写入缓存
+        if (record != null) {
+            taskHandler.writeRecordCache(record);
+        }
+        return record;
     }
 
     private boolean handleExamRecord(Long userId, LearningRecordFormDTO recordDTO) {
