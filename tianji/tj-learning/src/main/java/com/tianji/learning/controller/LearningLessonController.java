@@ -47,7 +47,7 @@ public class LearningLessonController {
 
     @GetMapping("/{courseId}/valid")
     @ApiOperation("校验当前用户是否可以学习当前课程")
-    public boolean validateLesson(@PathVariable("courseId") Long courseId) {
+    public Long isLessonValid(@PathVariable("courseId") Long courseId) {
         return lessonService.validateLesson(courseId);
     }
 

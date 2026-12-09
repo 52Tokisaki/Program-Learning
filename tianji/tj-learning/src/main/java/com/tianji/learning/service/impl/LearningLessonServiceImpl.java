@@ -191,7 +191,7 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
     }
 
     @Override
-    public boolean validateLesson(Long courseId) {
+    public Long validateLesson(Long courseId) {
         // 1. 获取当前登录用户
         Long userId = UserContext.getUser();
         // 2. 判断用户课程是否存在
@@ -199,7 +199,7 @@ public class LearningLessonServiceImpl extends ServiceImpl<LearningLessonMapper,
                 .eq(LearningLesson::getUserId, userId)
                 .eq(LearningLesson::getCourseId, courseId)
                 .one();
-        return lesson != null && lesson.getStatus() != LessonStatus.EXPIRED;
+        return lesson.getId();
     }
 
     @Override
