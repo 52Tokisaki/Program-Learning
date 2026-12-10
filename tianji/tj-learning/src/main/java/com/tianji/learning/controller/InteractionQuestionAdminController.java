@@ -25,7 +25,7 @@ import javax.validation.Valid;
  */
 @RestController
 @RequestMapping("/admin/questions")
-@Api(tags = "互动问题的回答或评论")
+@Api(tags = "互动问题相关接口")
 @RequiredArgsConstructor
 public class InteractionQuestionAdminController {
 
