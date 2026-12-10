@@ -38,6 +38,6 @@ public class InteractionReplyController {
     @GetMapping("/page")
     @ApiOperation("分页查询回答或评论")
     public PageDTO<ReplyVO> queryReplyPage(ReplyPageQuery query) {
-        return replyService.queryReplyPage(query);
+        return replyService.queryReplyPage(query, false);
     }
 }

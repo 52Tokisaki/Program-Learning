@@ -78,16 +78,17 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
     }
 
     @Override
-    public PageDTO<ReplyVO> queryReplyPage(ReplyPageQuery query) {
+    public PageDTO<ReplyVO> queryReplyPage(ReplyPageQuery query, boolean isAdmin) {
         Long answerId = query.getAnswerId();
         Long questionId = query.getQuestionId();
         if (answerId == null && questionId == null) {
             throw new BadRequestException("回答id和问题id不能同时为空");
         }
         Page<InteractionReply> page = lambdaQuery()
+                .select(InteractionReply.class, info -> isAdmin || !info.getProperty().equals("hidden"))
                 .eq(answerId != null, InteractionReply::getAnswerId, answerId)
                 .eq(questionId != null, InteractionReply::getQuestionId, questionId)
-                .eq(InteractionReply::getHidden, false)
+                .eq(!isAdmin, InteractionReply::getHidden, false)
                 .page(query.toMpPageDefaultSortByCreateTimeDesc());
         List<InteractionReply> records = page.getRecords();
         if (CollUtils.isEmpty(records)) {
