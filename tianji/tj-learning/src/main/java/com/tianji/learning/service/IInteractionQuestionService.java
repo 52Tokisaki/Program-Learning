@@ -34,4 +34,6 @@ public interface IInteractionQuestionService extends IService<InteractionQuestio
     PageDTO<QuestionAdminVO> queryAdminQuestionPage(QuestionAdminPageQuery query);
 
     void updateQuestionHidden(Long id, Boolean hidden);
+
+    QuestionAdminVO getQuestionAdminVO(Long id);
 }

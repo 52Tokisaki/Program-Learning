@@ -42,4 +42,10 @@ public class InteractionQuestionAdminController {
     public void updateQuestionHidden(@PathVariable Long id, @PathVariable Boolean hidden) {
         questionService.updateQuestionHidden(id, hidden);
     }
+
+    @GetMapping("/{id}")
+    @ApiOperation("管理端根据id获取互动问题详情")
+    public QuestionAdminVO getQuestionAdminVO(@PathVariable Long id) {
+        return questionService.getQuestionAdminVO(id);
+    }
 }

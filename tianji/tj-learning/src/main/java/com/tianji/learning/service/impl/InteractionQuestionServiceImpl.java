@@ -8,6 +8,7 @@ import com.tianji.api.client.course.CourseClient;
 import com.tianji.api.client.search.SearchClient;
 import com.tianji.api.client.user.UserClient;
 import com.tianji.api.dto.course.CataSimpleInfoDTO;
+import com.tianji.api.dto.course.CourseFullInfoDTO;
 import com.tianji.api.dto.course.CourseSimpleInfoDTO;
 import com.tianji.api.dto.user.UserDTO;
 import com.tianji.common.domain.dto.PageDTO;
@@ -23,6 +24,7 @@ import com.tianji.learning.domain.query.QuestionAdminPageQuery;
 import com.tianji.learning.domain.query.QuestionPageQuery;
 import com.tianji.learning.domain.vo.QuestionAdminVO;
 import com.tianji.learning.domain.vo.QuestionVO;
+import com.tianji.learning.enums.QuestionStatus;
 import com.tianji.learning.mapper.InteractionQuestionMapper;
 import com.tianji.learning.service.IInteractionQuestionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -265,5 +267,41 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
                 .eq(InteractionQuestion::getId, id)
                 .set(InteractionQuestion::getHidden, hidden)
                 .update();
+    }
+
+    @Override
+    public QuestionAdminVO getQuestionAdminVO(Long id) {
+        // 1. 根据id查询问题
+        InteractionQuestion question = getById(id);
+        // 2. 查询用户信息
+        UserDTO user = userClient.queryUserById(question.getUserId());
+        // 3. 查询课程、章节信息
+        CourseFullInfoDTO course = courseClient.getCourseInfoById(question.getCourseId(), false, true);
+        List<Long> teacherIds = course.getTeacherIds();
+        List<UserDTO> teachers = null;
+        if (CollUtils.isNotEmpty(teacherIds)) {
+            teachers = userClient.queryUserByIds(teacherIds);
+        }
+        List<CataSimpleInfoDTO> catalogues = catalogueClient.batchQueryCatalogue(List.of(question.getSectionId()));
+        Map<Long, String> cataMap = catalogues.stream().collect(Collectors.toMap(CataSimpleInfoDTO::getId, CataSimpleInfoDTO::getName));
+        // 4. 转换VO
+        QuestionAdminVO vo = BeanUtils.copyBean(question, QuestionAdminVO.class);
+        if (user != null) {
+            vo.setUserName(user.getName());
+            vo.setUserIcon(user.getIcon());
+        }
+        vo.setCourseName(course.getName());
+        if (CollUtils.isNotEmpty(teachers)) {
+            vo.setTeacherName(teachers.stream().map(UserDTO::getName).collect(Collectors.joining(",")));
+        }
+        vo.setCategoryName(categoryCache.getCategoryNames(course.getCategoryIds()));
+        vo.setChapterName(cataMap.getOrDefault(question.getChapterId(), ""));
+        vo.setSectionName(cataMap.getOrDefault(question.getSectionId(), ""));
+        // 5. 修改问题查看状态为已查看
+        lambdaUpdate()
+                .eq(InteractionQuestion::getId, id)
+                .set(InteractionQuestion::getStatus, QuestionStatus.CHECKED)
+                .update();
+        return vo;
     }
 }
