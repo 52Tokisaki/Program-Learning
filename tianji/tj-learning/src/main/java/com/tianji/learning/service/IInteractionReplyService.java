@@ -22,4 +22,6 @@ public interface IInteractionReplyService extends IService<InteractionReply> {
     void saveReply(@Valid ReplyDTO reply);
 
     PageDTO<ReplyVO> queryReplyPage(ReplyPageQuery query, boolean isAdmin);
+
+    void updateReplyHidden(Long id, boolean hidden);
 }

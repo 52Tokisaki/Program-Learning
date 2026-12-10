@@ -108,4 +108,20 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
             return vo;
         }).collect(Collectors.toList()));
     }
+
+    @Override
+    public void updateReplyHidden(Long id, boolean hidden) {
+        InteractionReply reply = lambdaQuery()
+                .eq(InteractionReply::getId, id)
+                .one();
+        reply.setHidden(hidden);
+        updateById(reply);
+        // 如果隐藏的是回答，则该回答下的所有评论也要隐藏
+        if (reply.getAnswerId() == null || reply.getAnswerId() == 0) {
+            lambdaUpdate()
+                    .eq(InteractionReply::getAnswerId, reply.getId())
+                    .set(InteractionReply::getHidden, hidden)
+                    .update();
+        }
+    }
 }

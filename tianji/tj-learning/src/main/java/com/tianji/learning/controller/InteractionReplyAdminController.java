@@ -34,4 +34,10 @@ public class InteractionReplyAdminController {
     public PageDTO<ReplyVO> queryReplyPage(ReplyPageQuery query) {
         return replyService.queryReplyPage(query, true);
     }
+
+    @PutMapping("/{id}/hidden/{hidden}")
+    @ApiOperation("管理端隐藏或显示回答或评论")
+    public void updateReplyHidden(@PathVariable("id") Long id, @PathVariable("hidden") boolean hidden) {
+        replyService.updateReplyHidden(id, hidden);
+    }
 }
