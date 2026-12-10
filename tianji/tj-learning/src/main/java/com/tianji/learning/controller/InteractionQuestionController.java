@@ -5,11 +5,7 @@ import com.tianji.learning.domain.dto.QuestionFormDTO;
 import com.tianji.learning.service.IInteractionQuestionService;
 import io.swagger.annotations.Api;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
 
@@ -32,5 +28,10 @@ public class InteractionQuestionController {
     @PostMapping
     public void saveQuestion(@Valid @RequestBody QuestionFormDTO questionDTO) {
         questionService.saveQuestion(questionDTO);
+    }
+
+    @PutMapping("/{id}")
+    public void updateQuestion(@RequestBody QuestionFormDTO questionDTO, @PathVariable Long id) {
+        questionService.updateQuestion(questionDTO, id);
     }
 }

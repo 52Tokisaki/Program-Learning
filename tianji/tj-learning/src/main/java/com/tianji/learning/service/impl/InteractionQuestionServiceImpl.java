@@ -32,4 +32,11 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
         // 3. 保存问题
         save(question);
     }
+
+    @Override
+    public void updateQuestion(QuestionFormDTO questionDTO, Long id) {
+        InteractionQuestion question = BeanUtils.copyBean(questionDTO, InteractionQuestion.class);
+        question.setId(id);
+        updateById(question);
+    }
 }
