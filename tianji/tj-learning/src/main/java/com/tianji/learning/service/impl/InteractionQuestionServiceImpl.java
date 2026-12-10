@@ -1,13 +1,27 @@
 package com.tianji.learning.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.api.client.user.UserClient;
+import com.tianji.api.dto.user.UserDTO;
+import com.tianji.common.domain.dto.PageDTO;
+import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
+import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.dto.QuestionFormDTO;
 import com.tianji.learning.domain.po.InteractionQuestion;
+import com.tianji.learning.domain.po.InteractionReply;
+import com.tianji.learning.domain.query.QuestionPageQuery;
+import com.tianji.learning.domain.vo.QuestionVO;
 import com.tianji.learning.mapper.InteractionQuestionMapper;
 import com.tianji.learning.service.IInteractionQuestionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.tianji.learning.service.IInteractionReplyService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -18,7 +32,11 @@ import org.springframework.stereotype.Service;
  * @since 2026-12-10
  */
 @Service
+@RequiredArgsConstructor
 public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuestionMapper, InteractionQuestion> implements IInteractionQuestionService {
+
+    private final IInteractionReplyService replyService;
+    private final UserClient userClient;
 
     @Override
     public void saveQuestion(QuestionFormDTO questionDTO) {
@@ -38,5 +56,76 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
         InteractionQuestion question = BeanUtils.copyBean(questionDTO, InteractionQuestion.class);
         question.setId(id);
         updateById(question);
+    }
+
+    @Override
+    public PageDTO<QuestionVO> queryQuestionPage(QuestionPageQuery query) {
+        // 1. 检验请求参数
+        Long sectionId = query.getSectionId();
+        Long courseId = query.getCourseId();
+        Boolean onlyMine = query.getOnlyMine();
+        if (sectionId == null && courseId == null) {
+            throw new BadRequestException("课程id 和 小节id 不能同时为空");
+        }
+        // 2. 查询问题分页列表
+        Long userId = UserContext.getUser();
+        Page<InteractionQuestion> page = lambdaQuery()
+                .select(InteractionQuestion.class, info -> !info.getProperty().equals("description"))
+                .eq(sectionId != null, InteractionQuestion::getSectionId, sectionId)
+                .eq(courseId != null, InteractionQuestion::getCourseId, courseId)
+                .eq(onlyMine != null && onlyMine, InteractionQuestion::getUserId, userId)
+                .eq(InteractionQuestion::getHidden, false)
+                .page(query.toMpPageDefaultSortByCreateTimeDesc());
+        List<InteractionQuestion> records = page.getRecords();
+        if (CollUtils.isEmpty(records)) {
+            return PageDTO.empty(page);
+        }
+
+        // 3. 获取所需用户信息和最新回答信息
+        Set<Long> userIds = new HashSet<>();
+        Set<Long> answerIds = new HashSet<>();
+        // 3.1 遍历问题列表获取提问人集合和最新回答集合
+        for (InteractionQuestion record : records) {
+            if (!record.getAnonymity()) {
+                userIds.add(record.getUserId());
+            }
+            answerIds.add(record.getLatestAnswerId());
+        }
+        // 3.2 获取最新回答列表得到最新回答的内容和回答人集合
+        Map<Long, InteractionReply> replyMap = new HashMap<>();
+        answerIds.remove(null);
+        List<InteractionReply> replyList = replyService.listByIds(answerIds);
+        for (InteractionReply reply : replyList) {
+            if (!reply.getAnonymity()) {
+                userIds.add(reply.getUserId());
+            }
+            replyMap.put(reply.getId(), reply);
+        }
+
+        // 3.3 获取用户信息
+        userIds.remove(null);
+        List<UserDTO> users = userClient.queryUserByIds(userIds);
+        Map<Long, UserDTO> userMap = users.stream().collect(Collectors.toMap(UserDTO::getId, u -> u));
+
+        // 4. 转换VO
+        List<QuestionVO> vos = new ArrayList<>(records.size());
+        for (InteractionQuestion record : records) {
+            QuestionVO vo = BeanUtils.copyBean(record, QuestionVO.class);
+            UserDTO user = userMap.get(record.getUserId());
+            if (user != null) {
+                vo.setUserName(user.getName());
+                vo.setUserIcon(user.getIcon());
+            }
+            InteractionReply latestReply = replyMap.get(record.getLatestAnswerId());
+            if (latestReply != null) {
+                vo.setLatestReplyContent(latestReply.getContent());
+                UserDTO replyUser = userMap.get(latestReply.getUserId());
+                if (replyUser != null) {
+                    vo.setLatestReplyUser(replyUser.getName());
+                }
+            }
+            vos.add(vo);
+        }
+        return PageDTO.of(page, vos);
     }
 }

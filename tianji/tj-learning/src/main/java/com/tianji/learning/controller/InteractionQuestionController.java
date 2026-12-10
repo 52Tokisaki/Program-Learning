@@ -1,9 +1,13 @@
 package com.tianji.learning.controller;
 
 
+import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.learning.domain.dto.QuestionFormDTO;
+import com.tianji.learning.domain.query.QuestionPageQuery;
+import com.tianji.learning.domain.vo.QuestionVO;
 import com.tianji.learning.service.IInteractionQuestionService;
 import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,12 +30,20 @@ public class InteractionQuestionController {
     private final IInteractionQuestionService questionService;
 
     @PostMapping
+    @ApiOperation("新增互动问题")
     public void saveQuestion(@Valid @RequestBody QuestionFormDTO questionDTO) {
         questionService.saveQuestion(questionDTO);
     }
 
     @PutMapping("/{id}")
+    @ApiOperation("修改互动问题")
     public void updateQuestion(@RequestBody QuestionFormDTO questionDTO, @PathVariable Long id) {
         questionService.updateQuestion(questionDTO, id);
+    }
+
+    @GetMapping("/page")
+    @ApiOperation("分页查询互动问题")
+    public PageDTO<QuestionVO> queryQuestionPage(QuestionPageQuery query) {
+        return questionService.queryQuestionPage(query);
     }
 }
