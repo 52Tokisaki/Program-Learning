@@ -1,7 +1,10 @@
 package com.tianji.learning.service;
 
+import com.tianji.learning.domain.dto.QuestionFormDTO;
 import com.tianji.learning.domain.po.InteractionQuestion;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import javax.validation.Valid;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IInteractionQuestionService extends IService<InteractionQuestion> {
 
+    void saveQuestion(@Valid QuestionFormDTO questionDTO);
 }

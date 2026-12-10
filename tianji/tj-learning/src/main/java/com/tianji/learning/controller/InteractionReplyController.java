@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-10
  */
 @RestController
-@RequestMapping("/interaction-reply")
+@RequestMapping("/replies")
 public class InteractionReplyController {
 
 }

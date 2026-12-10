@@ -1,5 +1,8 @@
 package com.tianji.learning.service.impl;
 
+import com.tianji.common.utils.BeanUtils;
+import com.tianji.common.utils.UserContext;
+import com.tianji.learning.domain.dto.QuestionFormDTO;
 import com.tianji.learning.domain.po.InteractionQuestion;
 import com.tianji.learning.mapper.InteractionQuestionMapper;
 import com.tianji.learning.service.IInteractionQuestionService;
@@ -17,4 +20,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuestionMapper, InteractionQuestion> implements IInteractionQuestionService {
 
+    @Override
+    public void saveQuestion(QuestionFormDTO questionDTO) {
+        // 1. 将DTO转换为PO
+        InteractionQuestion question = BeanUtils.copyBean(questionDTO, InteractionQuestion.class);
+
+        // 2. 获取当前用户ID
+        Long userId = UserContext.getUser();
+        question.setUserId(userId);
+
+        // 3. 保存问题
+        save(question);
+    }
 }

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import com.tianji.learning.enums.QuestionStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -28,7 +30,7 @@ public class InteractionQuestion implements Serializable {
     /**
      * 主键，互动问题的id
      */
-    @TableId(value = "id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
@@ -84,7 +86,7 @@ public class InteractionQuestion implements Serializable {
     /**
      * 管理端问题状态：0-未查看，1-已查看
      */
-    private Integer status;
+    private QuestionStatus status;
 
     /**
      * 提问时间

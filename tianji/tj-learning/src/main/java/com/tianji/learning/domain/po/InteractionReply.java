@@ -28,7 +28,7 @@ public class InteractionReply implements Serializable {
     /**
      * 互动问题的回答id
      */
-    @TableId(value = "id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
