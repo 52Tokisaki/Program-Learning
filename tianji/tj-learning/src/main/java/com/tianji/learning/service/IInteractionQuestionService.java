@@ -24,4 +24,6 @@ public interface IInteractionQuestionService extends IService<InteractionQuestio
     void updateQuestion(@Valid QuestionFormDTO questionDTO, Long id);
 
     PageDTO<QuestionVO> queryQuestionPage(QuestionPageQuery query);
+
+    QuestionVO getQuestionById(Long id);
 }

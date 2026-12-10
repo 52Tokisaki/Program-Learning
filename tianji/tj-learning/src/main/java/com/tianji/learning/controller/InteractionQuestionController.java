@@ -46,4 +46,10 @@ public class InteractionQuestionController {
     public PageDTO<QuestionVO> queryQuestionPage(QuestionPageQuery query) {
         return questionService.queryQuestionPage(query);
     }
+
+    @GetMapping("/{id}")
+    @ApiOperation("根据id查询互动问题")
+    public QuestionVO getQuestionById(@PathVariable Long id) {
+        return questionService.getQuestionById(id);
+    }
 }

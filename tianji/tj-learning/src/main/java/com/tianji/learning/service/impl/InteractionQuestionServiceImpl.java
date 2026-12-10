@@ -128,4 +128,26 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
         }
         return PageDTO.of(page, vos);
     }
+
+    @Override
+    public QuestionVO getQuestionById(Long id) {
+        // 1. 根据id查询问题
+        InteractionQuestion question = getById(id);
+        // 2. 校验数据
+        if (question == null || question.getHidden()) {
+            return null;
+        }
+        // 3. 查询用户信息
+        UserDTO user = new UserDTO();
+        if (!question.getAnonymity()) {
+            user = userClient.queryUserById(question.getUserId());
+        }
+        // 4. 转换VO
+        QuestionVO vo = BeanUtils.copyBean(question, QuestionVO.class);
+        if (user != null) {
+            vo.setUserName(user.getName());
+            vo.setUserIcon(user.getIcon());
+        }
+        return vo;
+    }
 }
