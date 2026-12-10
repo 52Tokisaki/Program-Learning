@@ -258,4 +258,12 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
         }
         return PageDTO.of(page, vos);
     }
+
+    @Override
+    public void updateQuestionHidden(Long id, Boolean hidden) {
+        lambdaUpdate()
+                .eq(InteractionQuestion::getId, id)
+                .set(InteractionQuestion::getHidden, hidden)
+                .update();
+    }
 }

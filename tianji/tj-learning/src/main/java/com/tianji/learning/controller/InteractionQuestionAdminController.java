@@ -36,4 +36,10 @@ public class InteractionQuestionAdminController {
     public PageDTO<QuestionAdminVO> queryAdminQuestionPage(QuestionAdminPageQuery query) {
         return questionService.queryAdminQuestionPage(query);
     }
+
+    @PutMapping("/{id}/hidden/{hidden}")
+    @ApiOperation("管理端隐藏或显示互动问题")
+    public void updateQuestionHidden(@PathVariable Long id, @PathVariable Boolean hidden) {
+        questionService.updateQuestionHidden(id, hidden);
+    }
 }
