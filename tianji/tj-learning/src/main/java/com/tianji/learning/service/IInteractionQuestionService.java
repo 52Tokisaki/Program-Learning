@@ -26,4 +26,6 @@ public interface IInteractionQuestionService extends IService<InteractionQuestio
     PageDTO<QuestionVO> queryQuestionPage(QuestionPageQuery query);
 
     QuestionVO getQuestionById(Long id);
+
+    void deleteQuestion(Long id);
 }

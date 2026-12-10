@@ -52,4 +52,10 @@ public class InteractionQuestionController {
     public QuestionVO getQuestionById(@PathVariable Long id) {
         return questionService.getQuestionById(id);
     }
+
+    @DeleteMapping("/{id}")
+    @ApiOperation("根据id删除互动问题")
+    public void deleteQuestion(@PathVariable Long id) {
+        questionService.deleteQuestion(id);
+    }
 }

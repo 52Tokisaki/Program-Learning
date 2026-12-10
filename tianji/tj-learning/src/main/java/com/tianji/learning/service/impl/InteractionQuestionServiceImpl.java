@@ -1,5 +1,6 @@
 package com.tianji.learning.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.user.UserClient;
 import com.tianji.api.dto.user.UserDTO;
@@ -149,5 +150,24 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
             vo.setUserIcon(user.getIcon());
         }
         return vo;
+    }
+
+    @Override
+    public void deleteQuestion(Long id) {
+        // 1. 查询问题是否存在
+        InteractionQuestion question = getById(id);
+        if (question == null) {
+            return;
+        }
+        // 2. 判断是否是当前用户提问的
+        Long userId = UserContext.getUser();
+        // 3. 如果不是则报错
+        if (!userId.equals(question.getUserId())) {
+            throw new BadRequestException("无权限删除");
+        }
+        // 4. 如果是则删除问题
+        removeById(id);
+        // 5. 然后删除问题下的回答及评论
+        replyService.remove(Wrappers.lambdaQuery(InteractionReply.class).eq(InteractionReply::getQuestionId, id));
     }
 }
