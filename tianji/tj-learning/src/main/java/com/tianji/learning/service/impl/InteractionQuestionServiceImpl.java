@@ -2,17 +2,26 @@ package com.tianji.learning.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.api.cache.CategoryCache;
+import com.tianji.api.client.course.CatalogueClient;
+import com.tianji.api.client.course.CourseClient;
+import com.tianji.api.client.search.SearchClient;
 import com.tianji.api.client.user.UserClient;
+import com.tianji.api.dto.course.CataSimpleInfoDTO;
+import com.tianji.api.dto.course.CourseSimpleInfoDTO;
 import com.tianji.api.dto.user.UserDTO;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
+import com.tianji.common.utils.StringUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.dto.QuestionFormDTO;
 import com.tianji.learning.domain.po.InteractionQuestion;
 import com.tianji.learning.domain.po.InteractionReply;
+import com.tianji.learning.domain.query.QuestionAdminPageQuery;
 import com.tianji.learning.domain.query.QuestionPageQuery;
+import com.tianji.learning.domain.vo.QuestionAdminVO;
 import com.tianji.learning.domain.vo.QuestionVO;
 import com.tianji.learning.mapper.InteractionQuestionMapper;
 import com.tianji.learning.service.IInteractionQuestionService;
@@ -21,6 +30,7 @@ import com.tianji.learning.service.IInteractionReplyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,6 +48,10 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
 
     private final IInteractionReplyService replyService;
     private final UserClient userClient;
+    private final CourseClient courseClient;
+    private final CatalogueClient catalogueClient;
+    private  final SearchClient searchClient;
+    private final CategoryCache categoryCache;
 
     @Override
     public void saveQuestion(QuestionFormDTO questionDTO) {
@@ -169,5 +183,79 @@ public class InteractionQuestionServiceImpl extends ServiceImpl<InteractionQuest
         removeById(id);
         // 5. 然后删除问题下的回答及评论
         replyService.remove(Wrappers.lambdaQuery(InteractionReply.class).eq(InteractionReply::getQuestionId, id));
+    }
+
+    @Override
+    public PageDTO<QuestionAdminVO> queryAdminQuestionPage(QuestionAdminPageQuery query) {
+        // 1. 根据课程名称搜索课程id
+        String courseName = query.getCourseName();
+        List<Long> courseIds = null;
+        if (StringUtils.isNotBlank(courseName)) {
+            courseIds = searchClient.queryCoursesIdByName(courseName);
+            if (CollUtils.isEmpty(courseIds)) {
+                return PageDTO.empty(0L, 0L);
+            }
+        }
+
+        // 2. 分页查询问题列表
+        LocalDateTime beginTime = query.getBeginTime();
+        LocalDateTime endTime = query.getEndTime();
+        Integer status = query.getStatus();
+        Page<InteractionQuestion> page = lambdaQuery()
+                .in(courseIds != null, InteractionQuestion::getCourseId, courseIds)
+                .ge(beginTime != null, InteractionQuestion::getCreateTime, beginTime)
+                .le(endTime != null, InteractionQuestion::getCreateTime, endTime)
+                .eq(status != null, InteractionQuestion::getStatus, status)
+                .page(query.toMpPageDefaultSortByCreateTimeDesc());
+        List<InteractionQuestion> records = page.getRecords();
+        if (CollUtils.isEmpty(records)) {
+            return PageDTO.empty(page);
+        }
+
+        // 3. 查询用户信息、课程信息、章节信息
+        Set<Long> userIds = new HashSet<>();
+        Set<Long> courseIdsSet = new HashSet<>();
+        Set<Long> cataIds = new HashSet<>();
+        for (InteractionQuestion record : records) {
+            userIds.add(record.getUserId());
+            courseIdsSet.add(record.getCourseId());
+            cataIds.add(record.getSectionId());
+        }
+        List<UserDTO> users = userClient.queryUserByIds(userIds);
+        Map<Long, UserDTO> userMap = new HashMap<>();
+        if (CollUtils.isNotEmpty(users)) {
+            userMap = users.stream().collect(Collectors.toMap(UserDTO::getId, u -> u));
+        }
+        List<CourseSimpleInfoDTO> courseList = courseClient.getSimpleInfoList(courseIdsSet);
+        Map<Long, CourseSimpleInfoDTO> courseMap = new HashMap<>();
+        if (CollUtils.isNotEmpty(courseList)) {
+            courseMap = courseList.stream().collect(Collectors.toMap(CourseSimpleInfoDTO::getId, c -> c));
+        }
+        List<CataSimpleInfoDTO> cataList = catalogueClient.batchQueryCatalogue(cataIds);
+        Map<Long, String> cataMap = new HashMap<>();
+        if (CollUtils.isNotEmpty(cataList)) {
+            cataMap = cataList.stream().collect(Collectors.toMap(CataSimpleInfoDTO::getId, CataSimpleInfoDTO::getName));
+        }
+
+        // 4. 转换为VO
+        List<QuestionAdminVO> vos = new ArrayList<>(records.size());
+        for (InteractionQuestion record : records) {
+            QuestionAdminVO vo = BeanUtils.copyBean(record, QuestionAdminVO.class);
+            UserDTO user = userMap.get(record.getUserId());
+            if (user != null) {
+                vo.setUserName(user.getName());
+                vo.setUserIcon(user.getIcon());
+            }
+            CourseSimpleInfoDTO course = courseMap.get(record.getCourseId());
+            if (course != null) {
+                vo.setCourseName(course.getName());
+                vo.setCategoryName(categoryCache.getCategoryNames(course.getCategoryIds()));
+            }
+            vo.setChapterName(cataMap.getOrDefault(record.getChapterId(), ""));
+            vo.setSectionName(cataMap.getOrDefault(record.getSectionId(), ""));
+
+            vos.add(vo);
+        }
+        return PageDTO.of(page, vos);
     }
 }
