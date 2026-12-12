@@ -1,6 +1,7 @@
 package com.tianji.learning.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.api.client.remark.RemarkClient;
 import com.tianji.api.client.user.UserClient;
 import com.tianji.api.dto.user.UserDTO;
 import com.tianji.common.domain.dto.PageDTO;
@@ -41,6 +42,7 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
 
     private final InteractionQuestionMapper questionMapper;
     private final UserClient userClient;
+    private final RemarkClient remarkClient;
 
     @Override
     public void saveReply(ReplyDTO reply) {
@@ -101,10 +103,13 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
         }
         List<UserDTO> userDTOS = userClient.queryUserByIds(userIds);
         Map<Long, String> userMap = userDTOS.stream().collect(Collectors.toMap(UserDTO::getId, UserDTO::getName));
+        // 查询当前分页的点赞信息
+        Set<Long> bizLiked = remarkClient.isBizLiked(records.stream().map(InteractionReply::getId).collect(Collectors.toList()));
         return PageDTO.of(page, records.stream().map(record -> {
             ReplyVO vo = BeanUtils.copyBean(record, ReplyVO.class);
             vo.setUserName(userMap.get(record.getUserId()));
             vo.setTargetUserName(userMap.get(record.getTargetUserId()));
+            vo.setLiked(bizLiked.contains(record.getId()));
             return vo;
         }).collect(Collectors.toList()));
     }
