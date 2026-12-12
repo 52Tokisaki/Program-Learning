@@ -14,6 +14,10 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /**
  * <p>
  * 点赞记录表 服务实现类
@@ -48,6 +52,14 @@ public class LikedRecordServiceImpl extends ServiceImpl<LikedRecordMapper, Liked
         mqHelper.send(MqConstants.Exchange.LIKE_RECORD_EXCHANGE,
                 StringUtils.format(MqConstants.Key.LIKED_TIMES_KEY_TEMPLATE, recordDTO.getBizType()),
                 LikedTimesDTO.of(recordDTO.getBizId(), count));
+    }
+
+    @Override
+    public Set<Long> isBizLiked(List<Long> bizIds) {
+        List<LikedRecord> list = lambdaQuery()
+                .in(LikedRecord::getBizId, bizIds)
+                .list();
+        return list.stream().map(LikedRecord::getBizId).collect(Collectors.toSet());
     }
 
     private boolean unlike(LikeRecordFormDTO recordDTO) {
