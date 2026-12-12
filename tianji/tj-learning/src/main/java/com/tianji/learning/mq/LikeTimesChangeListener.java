@@ -17,6 +17,8 @@ import org.springframework.amqp.rabbit.annotation.QueueBinding;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,12 +32,16 @@ public class LikeTimesChangeListener {
                     key = MqConstants.Key.QA_LIKED_TIMES_KEY
             )
     )
-    public void listenLikeTimesChange(LikedTimesDTO likedTimesDTO) {
-        log.info("接收到点赞数量变化消息，bizId：{}，likedTimes：{}", likedTimesDTO.getBizId(), likedTimesDTO.getLikedTimes());
-        InteractionReply interactionReply = new InteractionReply();
-        interactionReply.setId(likedTimesDTO.getBizId());
-        interactionReply.setLikedTimes(likedTimesDTO.getLikedTimes());
-        interactionReplyService.updateById(interactionReply);
+    public void listenLikeTimesChange(List<LikedTimesDTO> dtos) {
+        List<InteractionReply> interactionReplies = CollUtils.newArrayList();
+        for (LikedTimesDTO dto : dtos) {
+            log.info("接收到点赞数量变化消息，bizId：{}，likedTimes：{}", dto.getBizId(), dto.getLikedTimes());
+            InteractionReply interactionReply = new InteractionReply();
+            interactionReply.setId(dto.getBizId());
+            interactionReply.setLikedTimes(dto.getLikedTimes());
+            interactionReplies.add(interactionReply);
+        }
+        interactionReplyService.updateBatchById(interactionReplies);
     }
 
 }

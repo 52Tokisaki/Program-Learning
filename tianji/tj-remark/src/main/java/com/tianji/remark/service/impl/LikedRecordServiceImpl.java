@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
  * @author lesama
  * @since 2026-12-11
  */
-@Service
+//@Service
 @RequiredArgsConstructor
 public class LikedRecordServiceImpl extends ServiceImpl<LikedRecordMapper, LikedRecord> implements ILikedRecordService {
 
@@ -57,9 +57,15 @@ public class LikedRecordServiceImpl extends ServiceImpl<LikedRecordMapper, Liked
     @Override
     public Set<Long> isBizLiked(List<Long> bizIds) {
         List<LikedRecord> list = lambdaQuery()
+                .eq(LikedRecord::getUserId, UserContext.getUser())
                 .in(LikedRecord::getBizId, bizIds)
                 .list();
         return list.stream().map(LikedRecord::getBizId).collect(Collectors.toSet());
+    }
+
+    @Override
+    public void readLikedTimesAndSendMessage(String bizType, int maxBizSize) {
+
     }
 
     private boolean unlike(LikeRecordFormDTO recordDTO) {
