@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.tianji.learning.domain.po.PointsRecord;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
 
 /**
  * <p>
@@ -18,5 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface PointsRecordMapper extends BaseMapper<PointsRecord> {
 
     @Select("SELECT SUM(points) FROM points_record ${ew.customSqlSegment}")
-    Integer queryUserPointsByTypeAndDate(@RequestParam(Constants.WRAPPER) QueryWrapper<PointsRecord> wrapper);
+    Integer queryUserPointsByTypeAndDate(@Param(Constants.WRAPPER) QueryWrapper<PointsRecord> wrapper);
+
+    @Select("SELECT type, SUM(points) AS points FROM points_record ${ew.customSqlSegment} GROUP BY type")
+    List<PointsRecord> queryPointsByDate(@Param(Constants.WRAPPER) QueryWrapper<PointsRecord> wrapper);
 }

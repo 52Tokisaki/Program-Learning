@@ -1,8 +1,11 @@
 package com.tianji.learning.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.DateUtils;
+import com.tianji.common.utils.UserContext;
 import com.tianji.learning.domain.po.PointsRecord;
+import com.tianji.learning.domain.vo.PointsStatisticsVO;
 import com.tianji.learning.enums.PointsRecordType;
 import com.tianji.learning.mapper.PointsRecordMapper;
 import com.tianji.learning.service.IPointsRecordService;
@@ -10,6 +13,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * <p>
@@ -51,6 +56,31 @@ public class PointsRecordServiceImpl extends ServiceImpl<PointsRecordMapper, Poi
         pointsRecord.setPoints(realPoints);
         pointsRecord.setType(pointsRecordType);
         save(pointsRecord);
+    }
+
+    @Override
+    public List<PointsStatisticsVO> queryMyPointsToday() {
+        Long userId = UserContext.getUser();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime begin = DateUtils.beginOfDay(now);
+        LocalDateTime end = DateUtils.endOfDay(now);
+        QueryWrapper<PointsRecord> wrapper = new QueryWrapper<>();
+        wrapper.lambda()
+                .eq(PointsRecord::getUserId, userId)
+                .between(PointsRecord::getCreateTime, begin, end);
+        List<PointsRecord> list = getBaseMapper().queryPointsByDate(wrapper);
+        if (CollUtils.isEmpty(list)) {
+            return CollUtils.emptyList();
+        }
+        List<PointsStatisticsVO> vos = new ArrayList<>(list.size());
+        for (PointsRecord pointsRecord : list) {
+            PointsStatisticsVO vo = new PointsStatisticsVO();
+            vo.setType(pointsRecord.getType().getDesc());
+            vo.setPoints(pointsRecord.getPoints());
+            vo.setMaxPoints(pointsRecord.getType().getMaxPoints());
+            vos.add(vo);
+        }
+        return vos;
     }
 
     private Integer getCurrentPointsByTypeAndDate(Long userId, PointsRecordType pointsRecordType, LocalDateTime begin, LocalDateTime end) {
