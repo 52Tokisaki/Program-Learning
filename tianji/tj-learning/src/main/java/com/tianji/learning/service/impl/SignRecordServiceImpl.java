@@ -14,6 +14,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -51,6 +52,34 @@ public class SignRecordServiceImpl implements ISignRecordService {
         SignResultVO vo = new SignResultVO();
         vo.setSignDays(signRecordDays);
         return vo;
+    }
+
+    @Override
+    public List<Integer> getSignRecords() {
+        // 1. 获取用户ID
+        Long userId = UserContext.getUser();
+        // 2. 获取当前日期
+        LocalDate now = LocalDate.now();
+        // 3. 获取key
+        String key = RedisConstants.SIGN_RECORD_KEY_PREFIX
+                + userId + now.format(DateUtils.SIGN_DATE_SUFFIX_FORMATTER);
+        // 4. 获取签到记录
+        List<Long> result = redisTemplate.opsForValue().bitField(key,
+                BitFieldSubCommands.create().get(BitFieldSubCommands.BitFieldType.unsigned(now.getDayOfMonth()))
+                        .valueAt(0));
+        if (CollUtils.isEmpty(result)) {
+            return CollUtils.emptyList();
+        }
+        Long signRecords = result.get(0);
+        List<Integer> list = new ArrayList<>();
+        for (int i = 0; i < now.getDayOfMonth(); i++) {
+            if ((signRecords & (1 << i)) != 0) {
+                list.add(1);
+            } else {
+                list.add(0);
+            }
+        }
+        return CollUtils.reverse(list);
     }
 
     private int countContinuousSignDays(String key, int len) {
