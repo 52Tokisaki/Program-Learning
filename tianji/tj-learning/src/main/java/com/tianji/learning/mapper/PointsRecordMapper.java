@@ -1,7 +1,11 @@
 package com.tianji.learning.mapper;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.tianji.learning.domain.po.PointsRecord;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Select;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * <p>
@@ -13,4 +17,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface PointsRecordMapper extends BaseMapper<PointsRecord> {
 
+    @Select("SELECT SUM(points) FROM points_record ${ew.customSqlSegment}")
+    Integer queryUserPointsByTypeAndDate(@RequestParam(Constants.WRAPPER) QueryWrapper<PointsRecord> wrapper);
 }
