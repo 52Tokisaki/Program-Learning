@@ -28,6 +28,15 @@ public class LearningPointsListener {
     }
 
     @RabbitListener(bindings = @QueueBinding(
+            value = @Queue(name = "learning.points.queue", durable = "true"),
+            exchange = @Exchange(name = MqConstants.Exchange.LEARNING_EXCHANGE, type = ExchangeTypes.TOPIC),
+            key = MqConstants.Key.LEARN_SECTION
+    ))
+    public void listenLearningMessage(Long userId) {
+        pointsRecordService.addPointsRecord(userId, 10, PointsRecordType.LEARNING);
+    }
+
+    @RabbitListener(bindings = @QueueBinding(
             value = @Queue(name = "sign.points.queue", durable = "true"),
             exchange = @Exchange(name = MqConstants.Exchange.LEARNING_EXCHANGE, type = ExchangeTypes.TOPIC),
             key = MqConstants.Key.SIGN_IN

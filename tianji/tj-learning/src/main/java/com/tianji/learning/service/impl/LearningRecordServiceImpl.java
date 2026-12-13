@@ -4,6 +4,8 @@ import com.tianji.api.client.course.CourseClient;
 import com.tianji.api.dto.course.CourseFullInfoDTO;
 import com.tianji.api.dto.leanring.LearningLessonDTO;
 import com.tianji.api.dto.leanring.LearningRecordDTO;
+import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
+import com.tianji.common.constants.MqConstants;
 import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.exceptions.DbException;
 import com.tianji.common.utils.BeanUtils;
@@ -40,6 +42,7 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
     private final LearningRecordDelayTaskHandler taskHandler;
     private final ILearningLessonService lessonService;
     private final CourseClient courseClient;
+    private final RabbitMqHelper mqHelper;
 
     @Override
     public LearningLessonDTO queryLearningRecordByCourse(Long courseId) {
@@ -111,6 +114,12 @@ public class LearningRecordServiceImpl extends ServiceImpl<LearningRecordMapper,
         if(!success) {
             throw new DbException("更新课表失败");
         }
+        // 发送消息，添加积分
+        mqHelper.send(
+                MqConstants.Exchange.LEARNING_EXCHANGE,
+                MqConstants.Key.LEARN_SECTION,
+                UserContext.getUser()
+        );
     }
 
     private boolean handleVideoRecord(Long userId, LearningRecordFormDTO recordDTO) {

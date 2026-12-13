@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.remark.RemarkClient;
 import com.tianji.api.client.user.UserClient;
 import com.tianji.api.dto.user.UserDTO;
+import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
+import com.tianji.common.constants.MqConstants;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
@@ -43,6 +45,7 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
     private final InteractionQuestionMapper questionMapper;
     private final UserClient userClient;
     private final RemarkClient remarkClient;
+    private final RabbitMqHelper mqHelper;
 
     @Override
     public void saveReply(ReplyDTO reply) {
@@ -71,6 +74,12 @@ public class InteractionReplyServiceImpl extends ServiceImpl<InteractionReplyMap
                 question.setStatus(QuestionStatus.UN_CHECK);
             }
             questionMapper.updateById(question);
+            // 完成回答，积分+5
+            mqHelper.send(
+                    MqConstants.Exchange.LEARNING_EXCHANGE,
+                    MqConstants.Key.WRITE_REPLY,
+                    userId
+            );
         } else {
             // 上级回答id不为空，说明当前为评论，则需要累加回答下的评论次数
             InteractionReply parentReply = getById(answerId);
