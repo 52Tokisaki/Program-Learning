@@ -1,5 +1,7 @@
 package com.tianji.learning.service.impl;
 
+import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
+import com.tianji.common.constants.MqConstants;
 import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.utils.BooleanUtils;
 import com.tianji.common.utils.CollUtils;
@@ -7,6 +9,7 @@ import com.tianji.common.utils.DateUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.learning.constants.RedisConstants;
 import com.tianji.learning.domain.vo.SignResultVO;
+import com.tianji.learning.mq.message.SignInMessage;
 import com.tianji.learning.service.ISignRecordService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.connection.BitFieldSubCommands;
@@ -22,6 +25,7 @@ import java.util.List;
 public class SignRecordServiceImpl implements ISignRecordService {
 
     private final StringRedisTemplate redisTemplate;
+    private final RabbitMqHelper mqHelper;
 
     @Override
     public SignResultVO addSignRecord() {
@@ -44,13 +48,31 @@ public class SignRecordServiceImpl implements ISignRecordService {
         // 2. 计算连续签到天数
         int signRecordDays = countContinuousSignDays(key, now.getDayOfMonth());
 
-        // TODO 3. 计算签到积分
+        // 3. 计算签到积分
+        int rewardPoints = 0;
+        switch (signRecordDays) {
+            case 7:
+                rewardPoints = 10;
+                break;
+            case 14:
+                rewardPoints = 20;
+                break;
+            case 20:
+                rewardPoints = 40;
+                break;
+        }
 
-        // TODO 4. 保存积分明细记录
+        // 4. 保存积分明细记录
+        mqHelper.send(
+                MqConstants.Exchange.LEARNING_EXCHANGE,
+                MqConstants.Key.SIGN_IN,
+                SignInMessage.of(userId, rewardPoints + 1)
+        );
 
         // 5. 返回结果
         SignResultVO vo = new SignResultVO();
         vo.setSignDays(signRecordDays);
+        vo.setRewardPoints(rewardPoints);
         return vo;
     }
 
