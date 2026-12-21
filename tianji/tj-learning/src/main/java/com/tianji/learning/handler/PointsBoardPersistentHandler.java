@@ -7,6 +7,7 @@ import com.tianji.learning.domain.po.PointsBoard;
 import com.tianji.learning.service.IPointsBoardSeasonService;
 import com.tianji.learning.service.IPointsBoardService;
 import com.tianji.learning.utils.TableInfoContext;
+import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -46,11 +47,13 @@ public class PointsBoardPersistentHandler {
 
         // 3. 保存数据
         String key = RedisConstants.POINTS_BOARD_KEY_PREFIX + time.format(DateUtils.POINTS_BOARD_SUFFIX_FORMATTER);
-        int pageNo = 1;
-        int pageSize = 1000;
+        int index = XxlJobHelper.getShardIndex();
+        int total = XxlJobHelper.getShardTotal();
+        int pageNo = index + 1;
+        int pageSize = 5;
         while(true) {
             // 3.1 查询数据
-            List<PointsBoard> pointsBoardList = pointsBoardService.queryCurrentBoardList(key, pageNo++, pageSize);
+            List<PointsBoard> pointsBoardList = pointsBoardService.queryCurrentBoardList(key, pageNo, pageSize);
             if (CollUtils.isEmpty(pointsBoardList)) {
                 break;
             }
@@ -60,6 +63,7 @@ public class PointsBoardPersistentHandler {
                 pointsBoard.setRank(null);
             });
             pointsBoardService.saveBatch(pointsBoardList);
+            pageNo += total; // 分页增加分片数
         }
         // 4. 移除表名
         TableInfoContext.remove();
