@@ -21,6 +21,9 @@ public class PointsBoardPersistentHandler {
         LocalDateTime time = LocalDateTime.now().minusMonths(1);
         // 2. 获取当前赛季id
         Integer id = pointsBoardSeasonService.getCurrentSeasonId(time);
+        if (id == null) {
+            return;
+        }
         // 3. 建表落库
         pointsBoardService.createPointsBoardTable(id);
     }
