@@ -77,6 +77,11 @@ public class PointsBoardServiceImpl extends ServiceImpl<PointsBoardMapper, Point
         return vo;
     }
 
+    @Override
+    public void createPointsBoardTable(Integer id) {
+        getBaseMapper().createPointsBoardTable("points_board_" + id);
+    }
+
     private List<PointsBoard> queryHistoryBoardList(PointsBoardQuery query) {
         return null;
     }
