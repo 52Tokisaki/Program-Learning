@@ -1,10 +1,13 @@
 package com.tianji.promotion.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tianji.api.client.course.CategoryClient;
 import com.tianji.api.dto.course.CategoryBasicDTO;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.exceptions.BadRequestException;
+import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.StringUtils;
@@ -15,6 +18,7 @@ import com.tianji.promotion.domain.query.CouponQuery;
 import com.tianji.promotion.domain.vo.CouponDetailVO;
 import com.tianji.promotion.domain.vo.CouponPageVO;
 import com.tianji.promotion.domain.vo.CouponScopeVO;
+import com.tianji.promotion.enums.CouponStatus;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.service.ICouponScopeService;
 import com.tianji.promotion.service.ICouponService;
@@ -96,7 +100,25 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
         for (CouponScope couponScope : list) {
             scopes.add(new CouponScopeVO(couponScope.getId(), categoryMap.get(couponScope.getBizId()).getName()));
         }
+        vo.setSpecific(true);
         vo.setScopes(scopes);
         return vo;
+    }
+
+    @Override
+    public void updateCoupon(Long id, CouponFormDTO dto) {
+        Coupon coupon = getById(id);
+        if (coupon.getStatus() != CouponStatus.DRAFT) {
+            throw new BizIllegalException("只有代发放的优惠券才能修改");
+        }
+        updateById(BeanUtils.copyProperties(dto, Coupon.class));
+        // 删除原有优惠券作用范围
+        couponScopeService.remove(new LambdaQueryWrapper<CouponScope>().eq(CouponScope::getCouponId, id));
+        if (dto.getSpecific()) {
+            List<CouponScope> list = dto.getScopes().stream().map(bizId ->
+                    new CouponScope().setCouponId(id).setBizId(bizId))
+                    .collect(Collectors.toList());
+            couponScopeService.saveBatch(list);
+        }
     }
 }

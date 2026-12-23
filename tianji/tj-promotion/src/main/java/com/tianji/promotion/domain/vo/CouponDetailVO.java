@@ -54,4 +54,10 @@ public class CouponDetailVO {
     private Integer userLimit;
     @ApiModelProperty("获取方式1：手动领取，2：指定发放（通过兑换码兑换）")
     private ObtainType obtainWay;
+
+    /**
+     * 是否限定作用范围，false：不限定，true：限定。默认false
+     */
+    @ApiModelProperty("是否限定作用范围，false：不限定，true：限定。默认false")
+    private Boolean specific;
 }

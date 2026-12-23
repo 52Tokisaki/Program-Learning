@@ -25,4 +25,6 @@ public interface ICouponService extends IService<Coupon> {
     PageDTO<CouponPageVO> queryCouponsByPage(CouponQuery query);
 
     CouponDetailVO queryCouponDetailById(Long id);
+
+    void updateCoupon(Long id, @Valid CouponFormDTO dto);
 }

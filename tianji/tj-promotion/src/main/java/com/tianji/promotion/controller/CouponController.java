@@ -47,4 +47,10 @@ public class CouponController {
     public CouponDetailVO queryCouponDetailById(@PathVariable("id") Long id) {
         return couponService.queryCouponDetailById(id);
     }
+
+    @PutMapping("/{id}")
+    @ApiOperation("更新优惠券")
+    public void updateCoupon(@PathVariable("id") Long id, @RequestBody @Valid CouponFormDTO dto) {
+        couponService.updateCoupon(id, dto);
+    }
 }
