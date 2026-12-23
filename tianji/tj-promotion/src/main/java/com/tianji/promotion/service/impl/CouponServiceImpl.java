@@ -1,6 +1,8 @@
 package com.tianji.promotion.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.api.client.course.CategoryClient;
+import com.tianji.api.dto.course.CategoryBasicDTO;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
@@ -10,7 +12,9 @@ import com.tianji.promotion.domain.dto.CouponFormDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.CouponScope;
 import com.tianji.promotion.domain.query.CouponQuery;
+import com.tianji.promotion.domain.vo.CouponDetailVO;
 import com.tianji.promotion.domain.vo.CouponPageVO;
+import com.tianji.promotion.domain.vo.CouponScopeVO;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.service.ICouponScopeService;
 import com.tianji.promotion.service.ICouponService;
@@ -18,7 +22,9 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -34,6 +40,8 @@ import java.util.stream.Collectors;
 public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> implements ICouponService {
 
     private final ICouponScopeService couponScopeService;
+
+    private final CategoryClient categoryClient;
 
     @Override
     public void saveCoupons(CouponFormDTO dto) {
@@ -70,5 +78,25 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
         }
         List<CouponPageVO> list = BeanUtils.copyList(records, CouponPageVO.class);
         return PageDTO.of(page, list);
+    }
+
+    @Override
+    public CouponDetailVO queryCouponDetailById(Long id) {
+        Coupon coupon = getById(id);
+        CouponDetailVO vo = BeanUtils.copyProperties(coupon, CouponDetailVO.class);
+        List<CouponScope> list = couponScopeService.lambdaQuery()
+                .eq(CouponScope::getCouponId, id)
+                .list();
+        if (CollUtils.isEmpty(list)) {
+            return vo;
+        }
+        List<CategoryBasicDTO> categoryList = categoryClient.getAllOfOneLevel();
+        Map<Long, CategoryBasicDTO> categoryMap = categoryList.stream().collect(Collectors.toMap(CategoryBasicDTO::getId, dto -> dto));
+        List<CouponScopeVO> scopes = new ArrayList<>(list.size());
+        for (CouponScope couponScope : list) {
+            scopes.add(new CouponScopeVO(couponScope.getId(), categoryMap.get(couponScope.getBizId()).getName()));
+        }
+        vo.setScopes(scopes);
+        return vo;
     }
 }

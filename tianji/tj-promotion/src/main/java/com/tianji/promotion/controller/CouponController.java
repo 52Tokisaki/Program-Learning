@@ -4,6 +4,7 @@ package com.tianji.promotion.controller;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
 import com.tianji.promotion.domain.query.CouponQuery;
+import com.tianji.promotion.domain.vo.CouponDetailVO;
 import com.tianji.promotion.domain.vo.CouponPageVO;
 import com.tianji.promotion.service.ICouponService;
 import io.swagger.annotations.Api;
@@ -39,5 +40,11 @@ public class CouponController {
     @ApiOperation("分页查询优惠券")
     public PageDTO<CouponPageVO> queryCouponsByPage(CouponQuery query) {
         return couponService.queryCouponsByPage(query);
+    }
+
+    @GetMapping("/{id}")
+    @ApiOperation("查询优惠券详情")
+    public CouponDetailVO queryCouponDetailById(@PathVariable("id") Long id) {
+        return couponService.queryCouponDetailById(id);
     }
 }
