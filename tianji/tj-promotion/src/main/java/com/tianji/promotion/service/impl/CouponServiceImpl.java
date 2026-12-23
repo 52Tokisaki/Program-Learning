@@ -121,4 +121,14 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
             couponScopeService.saveBatch(list);
         }
     }
+
+    @Override
+    public void deleteCoupon(Long id) {
+        Coupon coupon = getById(id);
+        if (coupon.getStatus() != CouponStatus.DRAFT) {
+            throw new BizIllegalException("只有代发放的优惠券才能删除");
+        }
+        removeById(id);
+        couponScopeService.remove(new LambdaQueryWrapper<CouponScope>().eq(CouponScope::getCouponId, id));
+    }
 }

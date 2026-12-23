@@ -53,4 +53,10 @@ public class CouponController {
     public void updateCoupon(@PathVariable("id") Long id, @RequestBody @Valid CouponFormDTO dto) {
         couponService.updateCoupon(id, dto);
     }
+
+    @DeleteMapping("/{id}")
+    @ApiOperation("删除优惠券")
+    public void deleteCoupon(@PathVariable("id") Long id) {
+        couponService.deleteCoupon(id);
+    }
 }
