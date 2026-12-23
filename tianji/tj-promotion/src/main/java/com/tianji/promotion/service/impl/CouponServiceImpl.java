@@ -27,7 +27,9 @@ import com.tianji.promotion.service.ICouponService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.service.IExchangeCodeService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -45,6 +47,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> implements ICouponService {
 
     private final ICouponScopeService couponScopeService;
@@ -138,6 +141,7 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
     }
 
     @Override
+    @Transactional
     public void beginIssue(Long id, CouponIssueFormDTO dto) {
         Coupon coupon = getById(id);
         if (coupon == null) {
@@ -161,9 +165,11 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
         updateById(c);
 
         // 若获取方式为兑换码，且优惠券状态为未发放，则生成兑换码
-        if (coupon.getObtainWay() == ObtainType.ISSUE && coupon.getStatus() == CouponStatus.UN_ISSUE) {
-            coupon.setTermEndTime(c.getTermEndTime());
+        if (coupon.getObtainWay() == ObtainType.ISSUE && coupon.getStatus() == CouponStatus.DRAFT) {
+            coupon.setIssueEndTime(c.getIssueEndTime());
+            log.info("before async call, couponId={}", coupon.getId());
             exchangeCodeService.generateExchangeCodes(coupon);
+            log.info("after async call, couponId={}", coupon.getId());
         }
     }
 

@@ -1,12 +1,19 @@
 package com.tianji.promotion.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.common.domain.dto.PageDTO;
+import com.tianji.common.utils.BeanUtils;
+import com.tianji.common.utils.CollUtils;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.ExchangeCode;
+import com.tianji.promotion.domain.query.query.ExchangeCodeQuery;
+import com.tianji.promotion.domain.vo.ExchangeCodeVO;
 import com.tianji.promotion.enums.ExchangeCodeStatus;
 import com.tianji.promotion.mapper.ExchangeCodeMapper;
 import com.tianji.promotion.service.IExchangeCodeService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.utils.CodeUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.BoundValueOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Async;
@@ -26,11 +33,14 @@ import static com.tianji.promotion.constants.PromotionConstant.COUPON_CODE_SERIA
  * @since 2026-12-21
  */
 @Service
+@Slf4j
 public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, ExchangeCode> implements IExchangeCodeService {
 
+    private final StringRedisTemplate redisTemplate;
     private BoundValueOperations<String, String> serialOps;
 
     public ExchangeCodeServiceImpl(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
         this.serialOps = redisTemplate.boundValueOps(COUPON_CODE_SERIAL_KEY);
     }
 
@@ -38,6 +48,7 @@ public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, Exc
     @Override
     public void generateExchangeCodes(Coupon coupon) {
         Integer totalNum = coupon.getTotalNum();
+        log.info("Generating exchange codes for coupon: {}", coupon.getId());
         // 1. 从Redis获取自增id
         Long result = serialOps.increment(totalNum);
         if (result == null) {
@@ -47,17 +58,32 @@ public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, Exc
 
         // 2. 生成兑换码
         List<ExchangeCode> list = new ArrayList<>(totalNum);
-        for (int serialNum = maxSerialNum - totalNum + 1; serialNum < maxSerialNum; serialNum++) {
+        for (int serialNum = maxSerialNum - totalNum + 1; serialNum <= maxSerialNum; serialNum++) {
             String code = CodeUtil.generateCode(serialNum, coupon.getId());
             ExchangeCode exchangeCode = new ExchangeCode();
             exchangeCode.setId(serialNum);
             exchangeCode.setCode(code);
             exchangeCode.setExchangeTargetId(coupon.getId());
-            exchangeCode.setExpiredTime(coupon.getTermEndTime());
+            exchangeCode.setExpiredTime(coupon.getIssueEndTime());
             list.add(exchangeCode);
         }
 
         // 3. 保存数据库
         saveBatch(list);
+    }
+
+    @Override
+    public PageDTO<ExchangeCodeVO> queryExchangeCodeByPage(ExchangeCodeQuery query) {
+        Long couponId = query.getCouponId();
+        Integer status = query.getStatus();
+        Page<ExchangeCode> page = lambdaQuery()
+                .eq(ExchangeCode::getExchangeTargetId, couponId)
+                .eq(ExchangeCode::getStatus, status)
+                .page(query.toMpPage());
+        List<ExchangeCode> records = page.getRecords();
+        if (CollUtils.isEmpty(records)) {
+            return PageDTO.empty(page);
+        }
+        return PageDTO.of(page, BeanUtils.copyList(records, ExchangeCodeVO.class));
     }
 }
