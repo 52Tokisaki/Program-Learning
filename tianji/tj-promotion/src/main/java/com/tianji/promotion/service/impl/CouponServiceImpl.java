@@ -1,11 +1,16 @@
 package com.tianji.promotion.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
+import com.tianji.common.utils.StringUtils;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.CouponScope;
+import com.tianji.promotion.domain.query.CouponQuery;
+import com.tianji.promotion.domain.vo.CouponPageVO;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.service.ICouponScopeService;
 import com.tianji.promotion.service.ICouponService;
@@ -47,5 +52,23 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
                 new CouponScope().setCouponId(po.getId()).setBizId(bizId))
                 .collect(Collectors.toList());
         couponScopeService.saveBatch(list);
+    }
+
+    @Override
+    public PageDTO<CouponPageVO> queryCouponsByPage(CouponQuery query) {
+        String name = query.getName();
+        Integer status = query.getStatus();
+        Integer type = query.getType();
+        Page<Coupon> page = lambdaQuery()
+                .eq(status != null, Coupon::getStatus, status)
+                .eq(type != null, Coupon::getType, type)
+                .like(StringUtils.isNotBlank(name), Coupon::getName, name)
+                .page(query.toMpPageDefaultSortByCreateTimeDesc());
+        List<Coupon> records = page.getRecords();
+        if (CollUtils.isEmpty(records)) {
+            return PageDTO.empty(page);
+        }
+        List<CouponPageVO> list = BeanUtils.copyList(records, CouponPageVO.class);
+        return PageDTO.of(page, list);
     }
 }
