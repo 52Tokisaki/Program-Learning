@@ -12,6 +12,7 @@ import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.StringUtils;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
+import com.tianji.promotion.domain.dto.CouponIssueFormDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.CouponScope;
 import com.tianji.promotion.domain.query.CouponQuery;
@@ -26,6 +27,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -130,5 +132,31 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
         }
         removeById(id);
         couponScopeService.remove(new LambdaQueryWrapper<CouponScope>().eq(CouponScope::getCouponId, id));
+    }
+
+    @Override
+    public void beginIssue(Long id, CouponIssueFormDTO dto) {
+        Coupon coupon = getById(id);
+        if (coupon == null) {
+            throw new BadRequestException("优惠券不存在");
+        }
+        // 只有代发放和暂停状态的优惠券才能发放
+        if (coupon.getStatus() != CouponStatus.DRAFT && coupon.getStatus() != CouponStatus.PAUSE) {
+            throw new BizIllegalException("只有代发放的优惠券才能发放");
+        }
+        LocalDateTime issueBeginTime = dto.getIssueBeginTime();
+        LocalDateTime now = LocalDateTime.now();
+        boolean isBegin = issueBeginTime == null || !issueBeginTime.isAfter(now);
+        Coupon c = BeanUtils.copyProperties(dto, Coupon.class);
+        c.setId(id);
+        if (isBegin) {
+            c.setStatus(CouponStatus.ISSUING);
+            c.setIssueBeginTime(issueBeginTime);
+        } else {
+            c.setStatus(CouponStatus.UN_ISSUE);
+        }
+        updateById(c);
+
+        // TODO 兑换码生成
     }
 }

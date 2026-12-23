@@ -3,6 +3,7 @@ package com.tianji.promotion.controller;
 
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
+import com.tianji.promotion.domain.dto.CouponIssueFormDTO;
 import com.tianji.promotion.domain.query.CouponQuery;
 import com.tianji.promotion.domain.vo.CouponDetailVO;
 import com.tianji.promotion.domain.vo.CouponPageVO;
@@ -58,5 +59,11 @@ public class CouponController {
     @ApiOperation("删除优惠券")
     public void deleteCoupon(@PathVariable("id") Long id) {
         couponService.deleteCoupon(id);
+    }
+
+    @PutMapping("/{id}/issue")
+    @ApiOperation("发放优惠券")
+    public void beginIssue(@PathVariable("id") Long id, @RequestBody CouponIssueFormDTO dto) {
+        couponService.beginIssue(id, dto);
     }
 }

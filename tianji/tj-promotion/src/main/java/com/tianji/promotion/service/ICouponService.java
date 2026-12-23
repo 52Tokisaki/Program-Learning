@@ -2,6 +2,7 @@ package com.tianji.promotion.service;
 
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
+import com.tianji.promotion.domain.dto.CouponIssueFormDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.tianji.promotion.domain.query.CouponQuery;
@@ -29,4 +30,6 @@ public interface ICouponService extends IService<Coupon> {
     void updateCoupon(Long id, @Valid CouponFormDTO dto);
 
     void deleteCoupon(Long id);
+
+    void beginIssue(Long id, CouponIssueFormDTO dto);
 }
