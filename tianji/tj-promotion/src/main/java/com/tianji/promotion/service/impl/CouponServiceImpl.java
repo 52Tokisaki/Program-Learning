@@ -166,4 +166,13 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
             exchangeCodeService.generateExchangeCodes(coupon);
         }
     }
+
+    @Override
+    public void pauseIssue(Long id) {
+        Coupon coupon = getById(id);
+        if (coupon.getStatus() != CouponStatus.ISSUING) {
+            throw new BizIllegalException("只有发放中的优惠券才能暂停");
+        }
+        updateById(new Coupon().setId(id).setStatus(CouponStatus.PAUSE));
+    }
 }

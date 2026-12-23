@@ -66,4 +66,10 @@ public class CouponController {
     public void beginIssue(@PathVariable("id") Long id, @RequestBody CouponIssueFormDTO dto) {
         couponService.beginIssue(id, dto);
     }
+
+    @PutMapping("/{id}/pause")
+    @ApiOperation("暂停优惠券")
+    public void pauseIssue(@PathVariable("id") Long id) {
+        couponService.pauseIssue(id);
+    }
 }

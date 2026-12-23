@@ -32,4 +32,6 @@ public interface ICouponService extends IService<Coupon> {
     void deleteCoupon(Long id);
 
     void beginIssue(Long id, CouponIssueFormDTO dto);
+
+    void pauseIssue(Long id);
 }
