@@ -35,7 +35,6 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     private final IExchangeCodeService exchangeCodeService;
 
     @Override
-    @Transactional
     public void receiveCoupon(Long couponId) {
         // 1. 查询优惠券，判断是否存在
         Coupon coupon = couponMapper.selectById(couponId);
@@ -55,10 +54,13 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
 
         // 4. 是否超出用户限领数量
         Long userId = UserContext.getUser();
-        checkAndCreateUserCoupon(userId, coupon);
+        synchronized (userId.toString().intern()) {
+            checkAndCreateUserCoupon(userId, coupon);
+        }
     }
 
-    private void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
+    @Transactional
+    public void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
         Long couponId = coupon.getId();
         Integer count = lambdaQuery()
                 .eq(UserCoupon::getCouponId, couponId)
