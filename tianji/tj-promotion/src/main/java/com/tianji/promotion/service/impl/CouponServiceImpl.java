@@ -164,7 +164,7 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
         c.setId(id);
         if (isBegin) {
             c.setStatus(CouponStatus.ISSUING);
-            c.setIssueBeginTime(issueBeginTime);
+            c.setIssueBeginTime(now);
         } else {
             c.setStatus(CouponStatus.UN_ISSUE);
         }
