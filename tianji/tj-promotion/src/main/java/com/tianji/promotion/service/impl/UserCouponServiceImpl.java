@@ -1,11 +1,17 @@
 package com.tianji.promotion.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.common.domain.dto.PageDTO;
+import com.tianji.common.domain.query.PageQuery;
 import com.tianji.common.exceptions.BadRequestException;
 import com.tianji.common.exceptions.BizIllegalException;
+import com.tianji.common.utils.BeanUtils;
+import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.ExchangeCode;
 import com.tianji.promotion.domain.po.UserCoupon;
+import com.tianji.promotion.domain.vo.CouponVO;
 import com.tianji.promotion.enums.ExchangeCodeStatus;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.mapper.UserCouponMapper;
@@ -19,6 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -92,7 +100,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         }
         save(userCoupon);
         // 测试事务
-        throw new RuntimeException("测试");
+//        throw new RuntimeException("测试");
     }
 
     @Transactional
@@ -132,5 +140,21 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             exchangeCodeService.updateExchangeMark(serialNum, false);
             throw e;
         }
+    }
+
+    @Override
+    public PageDTO<CouponVO> queryMyCouponsByPage(PageQuery query) {
+        Long userId = UserContext.getUser();
+        Page<UserCoupon> page = lambdaQuery()
+                .eq(UserCoupon::getUserId, userId)
+                .page(query.toMpPageDefaultSortByCreateTimeDesc());
+        List<UserCoupon> records = page.getRecords();
+        if (CollUtils.isEmpty(records)) {
+            return PageDTO.empty(page);
+        }
+        List<Long> couponIdList = records.stream().map(UserCoupon::getCouponId).collect(Collectors.toList());
+        List<Coupon> coupons = couponMapper.selectBatchIds(couponIdList);
+        List<CouponVO> couponVOS = BeanUtils.copyList(coupons, CouponVO.class);
+        return PageDTO.of(page, couponVOS);
     }
 }

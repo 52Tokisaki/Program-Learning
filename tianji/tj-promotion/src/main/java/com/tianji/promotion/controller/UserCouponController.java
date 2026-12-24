@@ -1,15 +1,14 @@
 package com.tianji.promotion.controller;
 
 
+import com.tianji.common.domain.dto.PageDTO;
+import com.tianji.common.domain.query.PageQuery;
+import com.tianji.promotion.domain.vo.CouponVO;
 import com.tianji.promotion.service.IUserCouponService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * <p>
@@ -37,5 +36,12 @@ public class UserCouponController {
     @ApiOperation("用户兑换码领取优惠券")
     public void exchangeCoupon(@PathVariable String code) {
         userCouponService.exchangeCoupon(code);
+    }
+
+
+    @GetMapping("/page")
+    @ApiOperation("查询我的优惠券")
+    public PageDTO<CouponVO> queryMyCouponsByPage(PageQuery query) {
+        return userCouponService.queryMyCouponsByPage(query);
     }
 }
