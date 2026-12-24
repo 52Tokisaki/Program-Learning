@@ -14,6 +14,7 @@ import com.tianji.promotion.service.IUserCouponService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.utils.CodeUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.aop.framework.AopContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,11 +56,13 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         // 4. 是否超出用户限领数量
         Long userId = UserContext.getUser();
         synchronized (userId.toString().intern()) {
-            checkAndCreateUserCoupon(userId, coupon);
+            IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
+            userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
         }
     }
 
     @Transactional
+    @Override
     public void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
         Long couponId = coupon.getId();
         Integer count = lambdaQuery()
@@ -88,6 +91,8 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             userCoupon.setTermEndTime(termEndTime);
         }
         save(userCoupon);
+        // 测试事务
+        throw new RuntimeException("测试");
     }
 
     @Transactional
