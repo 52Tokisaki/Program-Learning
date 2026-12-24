@@ -11,21 +11,26 @@ import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.StringUtils;
+import com.tianji.common.utils.UserContext;
 import com.tianji.promotion.domain.dto.CouponFormDTO;
 import com.tianji.promotion.domain.dto.CouponIssueFormDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.CouponScope;
+import com.tianji.promotion.domain.po.UserCoupon;
 import com.tianji.promotion.domain.query.CouponQuery;
 import com.tianji.promotion.domain.vo.CouponDetailVO;
 import com.tianji.promotion.domain.vo.CouponPageVO;
 import com.tianji.promotion.domain.vo.CouponScopeVO;
+import com.tianji.promotion.domain.vo.CouponVO;
 import com.tianji.promotion.enums.CouponStatus;
 import com.tianji.promotion.enums.ObtainType;
+import com.tianji.promotion.enums.UserCouponStatus;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.service.ICouponScopeService;
 import com.tianji.promotion.service.ICouponService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.service.IExchangeCodeService;
+import com.tianji.promotion.service.IUserCouponService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -52,6 +57,7 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
 
     private final ICouponScopeService couponScopeService;
     private final IExchangeCodeService exchangeCodeService;
+    private final IUserCouponService userCouponService;
 
     private final CategoryClient categoryClient;
 
@@ -180,5 +186,45 @@ public class CouponServiceImpl extends ServiceImpl<CouponMapper, Coupon> impleme
             throw new BizIllegalException("只有发放中的优惠券才能暂停");
         }
         updateById(new Coupon().setId(id).setStatus(CouponStatus.PAUSE));
+    }
+
+    @Override
+    public List<CouponVO> queryIssuingCoupons() {
+        // 1. 查询发放中的手动领取的优惠券列表
+        List<Coupon> couponList = lambdaQuery()
+                .eq(Coupon::getStatus, CouponStatus.ISSUING)
+                .eq(Coupon::getObtainWay, ObtainType.PUBLIC)
+                .list();
+        if (CollUtils.isEmpty(couponList)) {
+            return CollUtils.emptyList();
+        }
+        List<Long> couponIds = couponList.stream().map(Coupon::getId).collect(Collectors.toList());
+
+        // 2. 统计当前用户已经领取和已领取未使用的优惠券数量
+        List<UserCoupon> userCoupons = userCouponService.lambdaQuery()
+                .eq(UserCoupon::getUserId, UserContext.getUser())
+                .in(UserCoupon::getCouponId, couponIds)
+                .list();
+        // 2.1 统计已领取的优惠券数量
+        Map<Long, Long> issuedCoupons = userCoupons.stream()
+                .collect(Collectors.groupingBy(UserCoupon::getCouponId, Collectors.counting()));
+        // 2.2 统计已领取未使用的优惠券数量
+        Map<Long, Long> unusedCoupons = userCoupons.stream()
+                .filter(c -> c.getStatus() == UserCouponStatus.UNUSED)
+                .collect(Collectors.groupingBy(UserCoupon::getCouponId, Collectors.counting()));
+
+        // 3. 封装VO
+        List<CouponVO> list = new ArrayList<>(couponList.size());
+        for (Coupon coupon : couponList) {
+            CouponVO couponVO = BeanUtils.copyProperties(coupon, CouponVO.class);
+            // 已领取数量小于总数量 && 已领取数量小于用户限领数量
+            couponVO.setAvailable(
+                    coupon.getIssueNum() < coupon.getTotalNum() &&
+                    issuedCoupons.getOrDefault(coupon.getId(), 0L) < coupon.getUserLimit());
+            // 可使用：已领取未使用的优惠券数量大于0
+            couponVO.setReceived(unusedCoupons.getOrDefault(coupon.getId(), 0L) > 0);
+            list.add(couponVO);
+        }
+        return list;
     }
 }
