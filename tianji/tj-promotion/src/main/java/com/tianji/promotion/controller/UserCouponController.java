@@ -32,4 +32,10 @@ public class UserCouponController {
     public void receiveCoupon(@PathVariable Long id) {
         userCouponService.receiveCoupon(id);
     }
+
+    @PostMapping("/{code}/exchange")
+    @ApiOperation("用户兑换码领取优惠券")
+    public void exchangeCoupon(@PathVariable String code) {
+        userCouponService.exchangeCoupon(code);
+    }
 }

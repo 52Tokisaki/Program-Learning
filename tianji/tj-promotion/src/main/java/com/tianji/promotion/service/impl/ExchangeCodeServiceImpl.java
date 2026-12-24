@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.tianji.promotion.constants.PromotionConstant.COUPON_CODE_MAP_KEY;
 import static com.tianji.promotion.constants.PromotionConstant.COUPON_CODE_SERIAL_KEY;
 
 /**
@@ -85,5 +86,11 @@ public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, Exc
             return PageDTO.empty(page);
         }
         return PageDTO.of(page, BeanUtils.copyList(records, ExchangeCodeVO.class));
+    }
+
+    @Override
+    public boolean updateExchangeMark(long serialNum, boolean mark) {
+        Boolean result = redisTemplate.opsForValue().setBit(COUPON_CODE_MAP_KEY, serialNum, mark);
+        return result != null && result;
     }
 }

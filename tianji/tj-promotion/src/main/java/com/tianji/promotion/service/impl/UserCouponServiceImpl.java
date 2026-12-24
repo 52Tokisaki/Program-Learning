@@ -1,15 +1,21 @@
 package com.tianji.promotion.service.impl;
 
 import com.tianji.common.exceptions.BadRequestException;
+import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.utils.UserContext;
 import com.tianji.promotion.domain.po.Coupon;
+import com.tianji.promotion.domain.po.ExchangeCode;
 import com.tianji.promotion.domain.po.UserCoupon;
+import com.tianji.promotion.enums.ExchangeCodeStatus;
 import com.tianji.promotion.mapper.CouponMapper;
 import com.tianji.promotion.mapper.UserCouponMapper;
+import com.tianji.promotion.service.IExchangeCodeService;
 import com.tianji.promotion.service.IUserCouponService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.tianji.promotion.utils.CodeUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
@@ -26,8 +32,10 @@ import java.time.LocalDateTime;
 public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCoupon> implements IUserCouponService {
 
     private final CouponMapper couponMapper;
+    private final IExchangeCodeService exchangeCodeService;
 
     @Override
+    @Transactional
     public void receiveCoupon(Long couponId) {
         // 1. 查询优惠券，判断是否存在
         Coupon coupon = couponMapper.selectById(couponId);
@@ -47,6 +55,11 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
 
         // 4. 是否超出用户限领数量
         Long userId = UserContext.getUser();
+        checkAndCreateUserCoupon(userId, coupon);
+    }
+
+    private void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
+        Long couponId = coupon.getId();
         Integer count = lambdaQuery()
                 .eq(UserCoupon::getCouponId, couponId)
                 .eq(UserCoupon::getUserId, userId)
@@ -65,6 +78,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         LocalDateTime termBeginTime = coupon.getTermBeginTime();
         LocalDateTime termEndTime = coupon.getTermEndTime();
         if (termBeginTime == null) {
+            LocalDateTime now = LocalDateTime.now();
             userCoupon.setTermBeginTime(now);
             userCoupon.setTermEndTime(now.plusDays(coupon.getTermDays()));
         } else {
@@ -72,5 +86,44 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             userCoupon.setTermEndTime(termEndTime);
         }
         save(userCoupon);
+    }
+
+    @Transactional
+    @Override
+    public void exchangeCoupon(String code) {
+        // 1. 校验并解析兑换码
+        long serialNum = CodeUtil.parseCode(code);
+
+        // 2. 通过位图判断兑换码是否被使用 通过SETBIT KEY 的返回值判断是否使用，保证线程安全
+        boolean exchanged = exchangeCodeService.updateExchangeMark(serialNum, true);
+        if (exchanged) {
+            throw new BadRequestException("兑换码已使用");
+        }
+
+        try {
+            // 3. 查询兑换码
+            ExchangeCode exchangeCode = exchangeCodeService.getById(serialNum);
+            if (exchangeCode == null) {
+                throw new BizIllegalException("兑换码不存在");
+            }
+            LocalDateTime now = LocalDateTime.now();
+            if (now.isAfter(exchangeCode.getExpiredTime())) {
+                throw new BizIllegalException("兑换码已过期");
+            }
+            exchangeCodeService.lambdaUpdate()
+                    .set(ExchangeCode::getStatus, ExchangeCodeStatus.USED)
+                    .set(ExchangeCode::getUserId, UserContext.getUser())
+                    .eq(ExchangeCode::getId, serialNum).update();
+
+            // 4. 校验优惠券并更新状态
+            Long couponId = exchangeCode.getExchangeTargetId();
+            Coupon coupon = couponMapper.selectById(couponId);
+            Long userId = UserContext.getUser();
+            checkAndCreateUserCoupon(userId, coupon);
+        } catch (Exception e) {
+            // 若兑换码使用失败，则重置位图中的使用状态
+            exchangeCodeService.updateExchangeMark(serialNum, false);
+            throw e;
+        }
     }
 }

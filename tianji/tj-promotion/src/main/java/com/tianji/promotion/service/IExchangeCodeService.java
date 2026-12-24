@@ -20,4 +20,6 @@ public interface IExchangeCodeService extends IService<ExchangeCode> {
     void generateExchangeCodes(Coupon coupon);
 
     PageDTO<ExchangeCodeVO> queryExchangeCodeByPage(ExchangeCodeQuery query);
+
+    boolean updateExchangeMark(long serialNum, boolean mark);
 }
