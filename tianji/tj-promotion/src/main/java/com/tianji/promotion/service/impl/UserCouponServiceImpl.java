@@ -21,6 +21,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.utils.CodeUtil;
 import com.tianji.promotion.utils.RedisLock;
 import lombok.RequiredArgsConstructor;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.aop.framework.AopContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     private final CouponMapper couponMapper;
     private final IExchangeCodeService exchangeCodeService;
     private final StringRedisTemplate redisTemplate;
+    private final RedissonClient redissonClient;
 
     @Override
     public void receiveCoupon(Long couponId) {
@@ -72,10 +75,26 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
         }*/
         String key = "lock:coupon:uid" + userId;
-        // 创建锁对象
+        /*// 创建锁对象
         RedisLock redisLock = new RedisLock(key, redisTemplate);
         // 尝试获取锁
         boolean isLock = redisLock.tryLock(5, TimeUnit.SECONDS);
+        if (!isLock) {
+            // 获取锁失败
+            throw new BizIllegalException("请求太频繁");
+        }
+        try {
+            // 获取锁成功
+            IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
+            userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
+        } finally {
+            // 释放锁
+            redisLock.unlock();
+        }*/
+        // 获取锁对象，指定锁名称
+        RLock redisLock = redissonClient.getLock(key);
+        // 尝试获取锁
+        boolean isLock = redisLock.tryLock();
         if (!isLock) {
             // 获取锁失败
             throw new BizIllegalException("请求太频繁");
