@@ -1,7 +1,9 @@
 package com.tianji.promotion.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
 import com.tianji.common.autoconfigure.redisson.annotations.Lock;
+import com.tianji.common.constants.MqConstants;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.domain.query.PageQuery;
 import com.tianji.common.exceptions.BadRequestException;
@@ -9,6 +11,8 @@ import com.tianji.common.exceptions.BizIllegalException;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
+import com.tianji.promotion.constants.PromotionConstant;
+import com.tianji.promotion.domain.dto.UserCouponDTO;
 import com.tianji.promotion.domain.po.Coupon;
 import com.tianji.promotion.domain.po.ExchangeCode;
 import com.tianji.promotion.domain.po.UserCoupon;
@@ -32,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -51,11 +56,14 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
     private final IExchangeCodeService exchangeCodeService;
     private final StringRedisTemplate redisTemplate;
     private final RedissonClient redissonClient;
+    private final RabbitMqHelper mqHelper;
 
+    @Lock(name = "lock:coupon:#{couponId}")
     @Override
     public void receiveCoupon(Long couponId) {
         // 1. 查询优惠券，判断是否存在
-        Coupon coupon = couponMapper.selectById(couponId);
+        Coupon coupon = queryCouponByCache(couponId); // 从缓存中查询优惠券
+//        Coupon coupon = couponMapper.selectById(couponId);
         if (coupon == null) {
             throw new BadRequestException("优惠券不存在");
         }
@@ -66,17 +74,31 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         }
 
         // 3. 库存是否充足
-        if (coupon.getIssueNum() >= coupon.getTotalNum()) {
+//        if (coupon.getIssueNum() >= coupon.getTotalNum()) {
+        if (coupon.getTotalNum() <= 0) {
             throw new BadRequestException("优惠券库存不足");
         }
 
         // 4. 是否超出用户限领数量
+        String key = PromotionConstant.USER_COUPON_CACHE_KEY_PREFIX + couponId;
         Long userId = UserContext.getUser();
+        Long count = redisTemplate.opsForHash().increment(key, userId.toString(), 1);
+        if (count > coupon.getUserLimit()) {
+            throw new BadRequestException("优惠券已达到最大领取数量");
+        }
+        // 5. 扣减优惠券库存
+        redisTemplate.opsForHash().increment(PromotionConstant.COUPON_CACHE_KEY_PREFIX + couponId, "totalNum", -1);
+
+        // 6. 发送mq消息
+        UserCouponDTO userCouponDTO = new UserCouponDTO();
+        userCouponDTO.setUserId(userId);
+        userCouponDTO.setCouponId(couponId);
+        mqHelper.send(MqConstants.Exchange.PROMOTION_EXCHANGE, MqConstants.Key.COUPON_RECEIVE, userCouponDTO);
         /*synchronized (userId.toString().intern()) {
             IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
             userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
         }*/
-        String key = "lock:coupon:uid" + userId;
+//        String key = "lock:coupon:uid" + userId;
         /*// 创建锁对象
         RedisLock redisLock = new RedisLock(key, redisTemplate);
         // 尝试获取锁
@@ -109,22 +131,25 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             // 释放锁
             redisLock.unlock();
         }*/
-        IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
-        userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
+        /*IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
+        userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务*/
     }
 
-    @Lock(name = "lock:coupon:#{userId}")
+    private Coupon queryCouponByCache(Long couponId) {
+        String key = PromotionConstant.COUPON_CACHE_KEY_PREFIX + couponId;
+        Map<Object, Object> entries = redisTemplate.opsForHash().entries(key);
+        if (CollUtils.isEmpty(entries)) {
+            return null;
+        }
+        return BeanUtils.toBean(entries, Coupon.class);
+    }
+
     @Transactional
     @Override
-    public void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
-        Long couponId = coupon.getId();
-        Integer count = lambdaQuery()
-                .eq(UserCoupon::getCouponId, couponId)
-                .eq(UserCoupon::getUserId, userId)
-                .count();
-        if (count >= coupon.getUserLimit()) {
-            throw new BadRequestException("优惠券已达到最大领取数量");
-        }
+    public void checkAndCreateUserCoupon(UserCouponDTO userCouponDTO) {
+        Long couponId = userCouponDTO.getCouponId();
+        Long userId = userCouponDTO.getUserId();
+        Coupon coupon = couponMapper.selectById(couponId);
 
         // 5. 更新优惠券已发放数量 + 1
         couponMapper.increIssueCoupon(couponId);
@@ -179,7 +204,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             Long couponId = exchangeCode.getExchangeTargetId();
             Coupon coupon = couponMapper.selectById(couponId);
             Long userId = UserContext.getUser();
-            checkAndCreateUserCoupon(userId, coupon);
+//            checkAndCreateUserCoupon(userId, coupon);
         } catch (Exception e) {
             // 若兑换码使用失败，则重置位图中的使用状态
             exchangeCodeService.updateExchangeMark(serialNum, false);
