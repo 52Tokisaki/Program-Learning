@@ -1,6 +1,7 @@
 package com.tianji.promotion.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tianji.common.autoconfigure.redisson.annotations.Lock;
 import com.tianji.common.domain.dto.PageDTO;
 import com.tianji.common.domain.query.PageQuery;
 import com.tianji.common.exceptions.BadRequestException;
@@ -112,7 +113,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
     }
 
-    @MyLock(name = "lock:coupon")
+    @Lock(name = "lock:coupon:#{userId}")
     @Transactional
     @Override
     public void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
