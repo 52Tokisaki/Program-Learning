@@ -14,4 +14,5 @@ public @interface MyLock {
     long leaseTime() default -1;
     TimeUnit timeUnit() default TimeUnit.SECONDS;
     MyLockType lockType() default MyLockType.RE_ENTRANT_LOCK;
+    MyLockStrategy lockStrategy() default MyLockStrategy.FAIL_AFTER_RETRY_TIMEOUT;
 }

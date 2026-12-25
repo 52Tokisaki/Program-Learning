@@ -22,11 +22,11 @@ public class MyLockAspect implements Ordered {
         // 创建锁对象
         RLock lock = lockFactory.getLock(myLock.lockType(), myLock.name());
         // 尝试获取锁
-        boolean success = lock.tryLock(myLock.waitTime(), myLock.leaseTime(), myLock.timeUnit());
+        boolean success = myLock.lockStrategy().tryLock(lock, myLock);
         // 判断是否获取成功
         if (!success) {
-            // 失败，抛出异常
-            throw new BizIllegalException("请求太频繁");
+            // 失败，直接返回
+            return null;
         }
         try {
             // 成功，执行业务
