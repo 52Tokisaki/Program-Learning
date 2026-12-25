@@ -19,6 +19,7 @@ import com.tianji.promotion.service.IExchangeCodeService;
 import com.tianji.promotion.service.IUserCouponService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.promotion.utils.CodeUtil;
+import com.tianji.promotion.utils.MyLock;
 import com.tianji.promotion.utils.RedisLock;
 import lombok.RequiredArgsConstructor;
 import org.redisson.api.RLock;
@@ -91,7 +92,7 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
             // 释放锁
             redisLock.unlock();
         }*/
-        // 获取锁对象，指定锁名称
+        /*// 获取锁对象，指定锁名称
         RLock redisLock = redissonClient.getLock(key);
         // 尝试获取锁
         boolean isLock = redisLock.tryLock();
@@ -106,9 +107,12 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         } finally {
             // 释放锁
             redisLock.unlock();
-        }
+        }*/
+        IUserCouponService userCouponServiceProxy = (IUserCouponService) AopContext.currentProxy();
+        userCouponServiceProxy.checkAndCreateUserCoupon(userId, coupon); // 使用代理对象调用事务方法开启事务
     }
 
+    @MyLock(name = "lock:coupon")
     @Transactional
     @Override
     public void checkAndCreateUserCoupon(Long userId, Coupon coupon) {
