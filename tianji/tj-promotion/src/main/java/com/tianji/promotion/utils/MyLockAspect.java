@@ -15,12 +15,12 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MyLockAspect implements Ordered {
 
-    private final RedissonClient redissonClient;
+    private final MyLockFactory lockFactory;
 
     @Around("@annotation(myLock)")
     public Object tryLock(ProceedingJoinPoint pjp, MyLock myLock) throws Throwable {
         // 创建锁对象
-        RLock lock = redissonClient.getLock(myLock.name());
+        RLock lock = lockFactory.getLock(myLock.lockType(), myLock.name());
         // 尝试获取锁
         boolean success = lock.tryLock(myLock.waitTime(), myLock.leaseTime(), myLock.timeUnit());
         // 判断是否获取成功

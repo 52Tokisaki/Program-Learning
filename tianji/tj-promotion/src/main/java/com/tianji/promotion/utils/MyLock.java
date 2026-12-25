@@ -13,4 +13,5 @@ public @interface MyLock {
     long waitTime() default 1;
     long leaseTime() default -1;
     TimeUnit timeUnit() default TimeUnit.SECONDS;
+    MyLockType lockType() default MyLockType.RE_ENTRANT_LOCK;
 }
