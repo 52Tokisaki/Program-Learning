@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
-import static com.tianji.promotion.constants.PromotionConstant.COUPON_CODE_MAP_KEY;
-import static com.tianji.promotion.constants.PromotionConstant.COUPON_CODE_SERIAL_KEY;
+import static com.tianji.promotion.constants.PromotionConstant.*;
 
 /**
  * <p>
@@ -71,6 +71,9 @@ public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, Exc
 
         // 3. 保存数据库
         saveBatch(list);
+
+        // 4. 将当前兑换码的最大序列号写入Redis
+        redisTemplate.opsForZSet().add(COUPON_RANGE_KEY, String.valueOf(coupon.getId()), maxSerialNum);
     }
 
     @Override
@@ -92,5 +95,15 @@ public class ExchangeCodeServiceImpl extends ServiceImpl<ExchangeCodeMapper, Exc
     public boolean updateExchangeMark(long serialNum, boolean mark) {
         Boolean result = redisTemplate.opsForValue().setBit(COUPON_CODE_MAP_KEY, serialNum, mark);
         return result != null && result;
+    }
+
+    @Override
+    public Long exchangeTargetId(long serialNum) {
+        Set<String> results = redisTemplate.opsForZSet().rangeByScore(COUPON_RANGE_KEY, serialNum, serialNum + 5000, 0, 1);
+        if (CollUtils.isEmpty(results)) {
+            return null;
+        }
+        String next = results.iterator().next();
+        return Long.parseLong(next);
     }
 }

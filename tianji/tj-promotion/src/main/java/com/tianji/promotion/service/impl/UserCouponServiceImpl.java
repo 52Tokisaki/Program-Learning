@@ -171,8 +171,17 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
         save(userCoupon);
         // 测试事务
 //        throw new RuntimeException("测试");
+        int serialNum = userCouponDTO.getSerialNum();
+        if (serialNum > 0) {
+            // 兑换码标记为已使用
+            exchangeCodeService.lambdaUpdate()
+                    .set(ExchangeCode::getStatus, ExchangeCodeStatus.USED)
+                    .set(ExchangeCode::getUserId, userId)
+                    .eq(ExchangeCode::getId, serialNum).update();
+        }
     }
 
+    @Lock(name = "lock:exchange:code:#{code}")
     @Transactional
     @Override
     public void exchangeCoupon(String code) {
@@ -187,8 +196,33 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
 
         try {
             // 3. 查询兑换码
-            ExchangeCode exchangeCode = exchangeCodeService.getById(serialNum);
-            if (exchangeCode == null) {
+//            ExchangeCode exchangeCode = exchangeCodeService.getById(serialNum);
+            Long couponId = exchangeCodeService.exchangeTargetId(serialNum);
+            if (couponId == null) {
+                throw new BizIllegalException("兑换码不存在");
+            }
+            Coupon coupon = queryCouponByCache(couponId); // 从缓存中查询优惠券
+            if (coupon == null) {
+                throw new BizIllegalException("优惠券不存在");
+            }
+            // 4. 检查优惠券有效期
+            LocalDateTime now = LocalDateTime.now();
+            if (now.isBefore(coupon.getIssueBeginTime()) || now.isAfter(coupon.getIssueEndTime())) {
+                throw new BizIllegalException("优惠券未开始或已结束");
+            }
+            // 5. 校验每人限领数量
+            Long userId = UserContext.getUser();
+            Long count = redisTemplate.opsForHash().increment(PromotionConstant.USER_COUPON_CACHE_KEY_PREFIX + couponId, userId.toString(), 1);
+            if (count > coupon.getUserLimit()) {
+                throw new BizIllegalException("优惠券已达到最大领取数量");
+            }
+            // 6. 发送mq消息
+            UserCouponDTO userCouponDTO = new UserCouponDTO();
+            userCouponDTO.setUserId(userId);
+            userCouponDTO.setCouponId(couponId);
+            userCouponDTO.setSerialNum((int) serialNum);
+            mqHelper.send(MqConstants.Exchange.PROMOTION_EXCHANGE, MqConstants.Key.COUPON_RECEIVE, userCouponDTO);
+            /*if (exchangeCode == null) {
                 throw new BizIllegalException("兑换码不存在");
             }
             LocalDateTime now = LocalDateTime.now();
@@ -202,8 +236,8 @@ public class UserCouponServiceImpl extends ServiceImpl<UserCouponMapper, UserCou
 
             // 4. 校验优惠券并更新状态
             Long couponId = exchangeCode.getExchangeTargetId();
-            Coupon coupon = couponMapper.selectById(couponId);
-            Long userId = UserContext.getUser();
+            Coupon coupon = couponMapper.selectById(couponId);*/
+//            Long userId = UserContext.getUser();
 //            checkAndCreateUserCoupon(userId, coupon);
         } catch (Exception e) {
             // 若兑换码使用失败，则重置位图中的使用状态
