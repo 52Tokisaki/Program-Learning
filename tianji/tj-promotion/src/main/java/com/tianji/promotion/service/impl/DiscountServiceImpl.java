@@ -1,0 +1,126 @@
+package com.tianji.promotion.service.impl;
+
+import com.tianji.api.dto.promotion.CouponDiscountDTO;
+import com.tianji.api.dto.promotion.OrderCourseDTO;
+import com.tianji.common.utils.CollUtils;
+import com.tianji.common.utils.UserContext;
+import com.tianji.promotion.domain.po.Coupon;
+import com.tianji.promotion.domain.po.CouponScope;
+import com.tianji.promotion.mapper.UserCouponMapper;
+import com.tianji.promotion.service.ICouponScopeService;
+import com.tianji.promotion.service.IDiscountService;
+import com.tianji.promotion.strategy.discount.Discount;
+import com.tianji.promotion.strategy.discount.DiscountStrategy;
+import com.tianji.promotion.utils.PermuteUtil;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class DiscountServiceImpl implements IDiscountService {
+
+    private final UserCouponMapper userCouponMapper;
+    private final ICouponScopeService scopeService;
+
+    @Override
+    public List<CouponDiscountDTO> findDiscountSolutions(List<OrderCourseDTO> orderCourses) {
+        // 1. 查询我的优惠券
+        List<Coupon> coupons = userCouponMapper.queryMyCoupons(UserContext.getUser());
+        // 2. 粗筛可用的优惠券
+        // 2.1 计算当前课程订单的总价
+        int totalAmount = orderCourses.stream().mapToInt(OrderCourseDTO::getPrice).sum();
+        // 2.2 根据课程总价初步过滤可以使用的优惠券
+        List<Coupon> availableCoupons = coupons.stream().filter(coupon -> DiscountStrategy.getDiscount(coupon.getDiscountType()).canUse(totalAmount, coupon)).collect(Collectors.toList());
+        // 3. 细筛
+        // 3.1 根据课程分类细筛可用的优惠券
+        Map<Coupon, List<OrderCourseDTO>> avaliableCouponMap = findAvailableCoupon(availableCoupons, orderCourses);
+        if (CollUtils.isEmpty(avaliableCouponMap)) {
+            return CollUtils.emptyList();
+        }
+        // 3.2 对细筛后的优惠券进行排列组合
+        availableCoupons = new ArrayList<>(avaliableCouponMap.keySet()); // 细筛后的优惠券集合
+        List<List<Coupon>> solutions = PermuteUtil.permute(availableCoupons);
+        // 3.3 添加单券的方案
+        for (Coupon coupon : availableCoupons) {
+            solutions.add(List.of(coupon));
+        }
+        // 4.计算方案的优惠明细
+        List<CouponDiscountDTO> list = new ArrayList<>(solutions.size());
+        for (List<Coupon> solution : solutions) {
+            list.add(calculateSolutionDiscount(avaliableCouponMap, orderCourses, solution));
+        }
+        return list;
+    }
+
+    private CouponDiscountDTO calculateSolutionDiscount
+            (Map<Coupon, List<OrderCourseDTO>> couponMap, List<OrderCourseDTO> courses, List<Coupon> solution) {
+        // 1.初始化DTO
+        CouponDiscountDTO dto = new CouponDiscountDTO();
+        // 2.初始化折扣明细的映射
+        Map<Long, Integer> detailMap = courses.stream().collect(Collectors.toMap(OrderCourseDTO::getId, oc -> 0));
+        // 3.计算折扣
+        for (Coupon coupon : solution) {
+            // 3.1.获取优惠券限定范围对应的课程
+            List<OrderCourseDTO> availableCourses = couponMap.get(coupon);
+            // 3.2.计算课程总价(课程原价 - 折扣明细)
+            int totalAmount = availableCourses.stream().mapToInt(oc -> oc.getPrice() - detailMap.get(oc.getId())).sum();
+            // 3.3.判断是否可用
+            Discount discount = DiscountStrategy.getDiscount(coupon.getDiscountType());
+            if (discount.canUse(totalAmount, coupon)) {
+                // 券不可用，跳过
+                continue;
+            }
+            // 3.4.计算优惠金额
+            int discountAmount = discount.calculateDiscount(totalAmount, coupon);
+            // 3.5.计算优惠明细
+            calculateDiscountDetails(detailMap, availableCourses, totalAmount, discountAmount);
+            // 3.6.更新DTO数据
+            dto.getIds().add(coupon.getId());
+            dto.getRules().add(discount.getRule(coupon));
+            dto.setDiscountAmount(dto.getDiscountAmount() + discountAmount);
+        }
+        return dto;
+    }
+
+    private void calculateDiscountDetails(
+            Map<Long, Integer> detailMap, List<OrderCourseDTO> courses, int totalAmount, int discountAmount) {
+        int times = 0;
+        int remainDiscount = discountAmount;
+        for (OrderCourseDTO course : courses) {
+            times++;
+            int discount = 0;
+            if (times == courses.size()) {
+                // 最后一个课程，折扣明细为剩余
+                discount = remainDiscount;
+            } else {
+                // 计算折扣明细（课程价格在总价中占的比例，乘以总的折扣）
+                discount = discountAmount * course.getPrice() / totalAmount;
+                remainDiscount -= discount;
+            }
+            // 更新折扣明细
+            detailMap.put(course.getId(), discount + detailMap.get(course.getId()));
+        }
+    }
+
+    private Map<Coupon, List<OrderCourseDTO>> findAvailableCoupon(List<Coupon> coupons, List<OrderCourseDTO> orderCourses) {
+        Map<Coupon, List<OrderCourseDTO>> map = new HashMap<>(coupons.size());
+        for (Coupon coupon : coupons) {
+            List<OrderCourseDTO> availableCourses = orderCourses;
+            if (coupon.getSpecific()) {
+                // 若当前券限定了使用的课程范围
+                List<CouponScope> scopes = scopeService.lambdaQuery().eq(CouponScope::getCouponId, coupon.getId()).list();
+                Set<Long> cataIds = scopes.stream().map(CouponScope::getBizId).collect(Collectors.toSet());
+                availableCourses = availableCourses.stream().filter(course -> cataIds.contains(course.getCateId())).collect(Collectors.toList());
+            }
+            if (CollUtils.isEmpty(availableCourses)) {
+                // 没有任何可用的课程，过滤掉该优惠券
+                continue;
+            }
+            map.put(coupon, availableCourses);
+        }
+        return map;
+    }
+}
