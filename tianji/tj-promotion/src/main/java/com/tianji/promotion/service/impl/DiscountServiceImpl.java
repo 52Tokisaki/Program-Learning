@@ -69,7 +69,7 @@ public class DiscountServiceImpl implements IDiscountService {
             int totalAmount = availableCourses.stream().mapToInt(oc -> oc.getPrice() - detailMap.get(oc.getId())).sum();
             // 3.3.判断是否可用
             Discount discount = DiscountStrategy.getDiscount(coupon.getDiscountType());
-            if (discount.canUse(totalAmount, coupon)) {
+            if (!discount.canUse(totalAmount, coupon)) {
                 // 券不可用，跳过
                 continue;
             }
