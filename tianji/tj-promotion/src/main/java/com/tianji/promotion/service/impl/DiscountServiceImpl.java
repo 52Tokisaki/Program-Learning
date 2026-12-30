@@ -13,17 +13,24 @@ import com.tianji.promotion.strategy.discount.Discount;
 import com.tianji.promotion.strategy.discount.DiscountStrategy;
 import com.tianji.promotion.utils.PermuteUtil;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DiscountServiceImpl implements IDiscountService {
 
     private final UserCouponMapper userCouponMapper;
     private final ICouponScopeService scopeService;
+    private final Executor discountSolutionExecutor;
 
     @Override
     public List<CouponDiscountDTO> findDiscountSolutions(List<OrderCourseDTO> orderCourses) {
@@ -48,9 +55,24 @@ public class DiscountServiceImpl implements IDiscountService {
             solutions.add(List.of(coupon));
         }
         // 4.计算方案的优惠明细
-        List<CouponDiscountDTO> list = new ArrayList<>(solutions.size());
+        List<CouponDiscountDTO> list = Collections.synchronizedList(new ArrayList<>(solutions.size()));
+        // 4.1 定义闭锁
+        CountDownLatch countDownLatch = new CountDownLatch(solutions.size());
         for (List<Coupon> solution : solutions) {
-            list.add(calculateSolutionDiscount(avaliableCouponMap, orderCourses, solution));
+            // 4.2 异步计算
+            CompletableFuture.supplyAsync(() ->
+                calculateSolutionDiscount(avaliableCouponMap, orderCourses, solution), discountSolutionExecutor)
+                .thenAccept(dto -> {
+                    // 4.3 提交计算结果
+                    list.add(dto);
+                    countDownLatch.countDown();
+                });
+        }
+        // 4.4 等待运算结束
+        try {
+            countDownLatch.await(1, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            log.error("计算优惠方案被中断： {}", e.getMessage());
         }
         return list;
     }
