@@ -74,7 +74,39 @@ public class DiscountServiceImpl implements IDiscountService {
         } catch (InterruptedException e) {
             log.error("计算优惠方案被中断： {}", e.getMessage());
         }
-        return list;
+        // 5. 筛选最优解
+        return findBestSolution(list);
+    }
+
+    private List<CouponDiscountDTO> findBestSolution(List<CouponDiscountDTO> list) {
+        // 1. 准备map记录最优解
+        Map<String, CouponDiscountDTO> moreDiscountMap = new HashMap<>();
+        Map<Integer, CouponDiscountDTO> lessCouponMap = new HashMap<>();
+        // 2. 遍历，筛选最优解
+        for (CouponDiscountDTO solution : list) {
+            // 2.1 计算当前方案的id组合
+            String idCombination = solution.getIds().stream().sorted().map(String::valueOf).collect(Collectors.joining(","));
+
+            // 2.2 比较用券相同时，优惠金额是否最大
+            CouponDiscountDTO best = moreDiscountMap.get(idCombination);
+            if (best != null && best.getDiscountAmount() >= solution.getDiscountAmount()) {
+                continue; // 当前方案优惠金额小于等于已记录的最优方案，跳过
+            }
+
+            // 2.3 比较金额相同时，用券数量是否最少
+            best = lessCouponMap.get(solution.getDiscountAmount());
+            int size = solution.getIds().size();
+            if (size > 1 && best != null && best.getIds().size() <= size) {
+                continue; // 当前方案用券数量大于等于已记录的最优方案，跳过
+            }
+            // 2.4 更新最优解map
+            moreDiscountMap.put(idCombination, solution);
+            lessCouponMap.put(solution.getDiscountAmount(), solution);
+        }
+        // 3. 求交集
+        Collection<CouponDiscountDTO> bestSolutions = CollUtils.intersection(moreDiscountMap.values(), lessCouponMap.values());
+        // 4. 排序，按优惠金额降序返回
+        return bestSolutions.stream().sorted(Comparator.comparingInt(CouponDiscountDTO::getDiscountAmount).reversed()).collect(Collectors.toList());
     }
 
     private CouponDiscountDTO calculateSolutionDiscount
